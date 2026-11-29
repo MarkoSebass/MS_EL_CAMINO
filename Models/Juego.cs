@@ -39,5 +39,23 @@ public class Juego
     [Column("imagen_url")]
     public string? ImagenUrl { get; set; }
 
+    [Column("estado_coleccion")]
+    public string? EstadoColeccion { get; set; }
+
+    [Column("progreso")]
+    public int? Progreso { get; set; }
+
+    [Column("horas_jugadas")]
+    public decimal? HorasJugadas { get; set; }
+
+    [Column("calificacion_personal")]
+    public decimal? CalificacionPersonal { get; set; }
+
+    [Column("fecha_inicio", TypeName = "date")]
+    public DateOnly? FechaInicio { get; set; }
+
+    [Column("fecha_fin", TypeName = "date")]
+    public DateOnly? FechaFin { get; set; }
+
     public Categoria Categoria { get; set; } = null!;
 }
