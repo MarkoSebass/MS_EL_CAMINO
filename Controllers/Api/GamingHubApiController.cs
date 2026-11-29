@@ -10,6 +10,7 @@ namespace MS_EL_CAMINO.Controllers.Api;
 
 [ApiController]
 [Authorize]
+[Tags("GAMING HUB")]
 [Route("api/gaming-hub")]
 [Produces("application/json")]
 public class GamingHubApiController : ControllerBase

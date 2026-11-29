@@ -8,6 +8,7 @@ using MS_EL_CAMINO.ViewModels;
 namespace MS_EL_CAMINO.Controllers;
 
 [Authorize]
+[ApiExplorerSettings(IgnoreApi = true)]
 public class GamingHubController : Controller
 {
     private static readonly HashSet<string> AdminUsernames = new(StringComparer.OrdinalIgnoreCase)
