@@ -304,11 +304,23 @@
         saveBtn.type = 'button';
         saveBtn.addEventListener('click', async () => {
             saveBtn.disabled = true;
-            const ok = await quickLogGame(state.session.idJuego, computedHours, Number(progInput.value));
-            if (ok) {
+            const res = await fetch(`/api/gaming-hub/sesion/${state.session.idJuego}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({
+                    horasJugadas: computedHours,
+                    progresoSumar: Number(progInput.value),
+                    marcarCompletado: false
+                })
+            });
+            if (res.ok) {
+                state.data = await res.json();
+                renderLibrary();
+                showToast('Sesión guardada en tu historia.', 'success');
                 discardSession();
                 closeModal();
             } else {
+                showToast('No se pudo guardar la sesión.', 'error');
                 saveBtn.disabled = false;
             }
         });
@@ -538,6 +550,7 @@
         const searchInput = document.getElementById('gaming-search-input');
         const statusFilter = document.getElementById('gaming-status-filter');
         const rouletteBtn = document.getElementById('gaming-roulette-btn');
+        const nowRouletteBtn = document.getElementById('gaming-now-roulette-btn');
         const nowSessionBtn = document.getElementById('gaming-now-session-btn');
 
         if (searchInput) {
@@ -556,6 +569,13 @@
 
         if (rouletteBtn) {
             rouletteBtn.addEventListener('click', spinRoulette);
+        }
+
+        if (nowRouletteBtn) {
+            nowRouletteBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                spinRoulette();
+            });
         }
 
         if (nowSessionBtn) {

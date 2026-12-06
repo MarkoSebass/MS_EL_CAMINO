@@ -126,7 +126,7 @@
                     <span><i class="bi bi-moon-stars" aria-hidden="true"></i></span>
                     <h3>Tu próxima sesión aún no tiene protagonista.</h3>
                     <p>Cuando marques un juego como â€œJugandoâ€, aparecerá aquí para continuar tu historia.</p>
-                    <a href="#gaming-timeline">Explorar mi recorrido <i class="bi bi-arrow-down-right" aria-hidden="true"></i></a>
+                    <a href="#gaming-library" class="gaming-session-start-btn" id="gaming-now-roulette-btn"><i class="bi bi-dice-5" aria-hidden="true"></i> Girar Ruleta Gamer</a>
                 </div>
 
             }
@@ -291,15 +291,21 @@
             </div>
 
             <div class="gaming-milestones__list">
-                <div><i class="bi bi-flag" aria-hidden="true"></i><span><strong>Primer juego completado</strong><small>Un recuerdo por registrar</small></span></div>
+                @{
+                    var primerCompletado = Model.Completados.LastOrDefault()?.Titulo;
+                    var juegoMasLargo = Model.Estadisticas.JuegoMasLargo != "Sin datos"
+                        ? $"{Model.Estadisticas.JuegoMasLargo} ({Model.Estadisticas.JuegoMasLargoHoras.ToString("0.#", CultureInfo.InvariantCulture)} h)"
+                        : "Acumula horas en tu biblioteca";
+                }
+                <div><i class="bi bi-flag" aria-hidden="true"></i><span><strong>Primer juego completado</strong><small>@(primerCompletado ?? "En camino — completa tu primer juego")</small></span></div>
 
-                <div><i class="bi bi-compass" aria-hidden="true"></i><span><strong>Primer RPG terminado</strong><small>Un recuerdo por registrar</small></span></div>
+                <div><i class="bi bi-clock-history" aria-hidden="true"></i><span><strong>Mayor maratón</strong><small>@juegoMasLargo</small></span></div>
 
-                <div><i class="bi bi-map" aria-hidden="true"></i><span><strong>Primer mundo abierto</strong><small>Un recuerdo por registrar</small></span></div>
+                <div><i class="bi bi-controller" aria-hidden="true"></i><span><strong>Plataforma principal</strong><small>@Model.Estadisticas.PlataformaFavorita</small></span></div>
 
-                <div><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span><strong>Juego más rejugado</strong><small>Un recuerdo por registrar</small></span></div>
+                <div><i class="bi bi-compass" aria-hidden="true"></i><span><strong>Género predilecto</strong><small>@Model.Estadisticas.GeneroFavorito</small></span></div>
 
-                <div><i class="bi bi-trophy" aria-hidden="true"></i><span><strong>Primer platino conseguido</strong><small>Un recuerdo por registrar</small></span></div>
+                <div><i class="bi bi-trophy" aria-hidden="true"></i><span><strong>Tiempo total de juego</strong><small>@Model.Estadisticas.HorasTotalesJugadas.ToString("0.#", CultureInfo.InvariantCulture) h en @Model.TotalJuegos juegos</small></span></div>
 
             </div>
 

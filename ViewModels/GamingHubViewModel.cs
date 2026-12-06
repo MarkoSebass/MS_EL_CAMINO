@@ -105,3 +105,10 @@ public class GamingHubQuickLogRequest
     public decimal HorasSumar { get; set; }
     public int ProgresoSumar { get; set; }
 }
+
+public class GamingHubSessionLogRequest
+{
+    public decimal HorasJugadas { get; set; }
+    public int ProgresoSumar { get; set; }
+    public bool MarcarCompletado { get; set; }
+}

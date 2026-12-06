@@ -172,6 +172,64 @@ public class GamingHubApiController : ControllerBase
     }
 
     /// <summary>
+    /// Modo Sesión en Vivo: registra el tiempo y avance de una sesión de juego, activando el estado JUGANDO si estaba pendiente (solo Admin).
+    /// </summary>
+    [HttpPost("sesion/{id:int}")]
+    [ProducesResponseType(typeof(GamingHubViewModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<GamingHubViewModel>> RegistrarSesion(
+        int id,
+        [FromBody] GamingHubSessionLogRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!IsAdmin())
+        {
+            return Forbid();
+        }
+
+        if (!TryGetUserId(out var userId))
+        {
+            return Forbid();
+        }
+
+        if (request.HorasJugadas < 0m)
+        {
+            return BadRequest(new { message = "Las horas jugadas no pueden ser negativas." });
+        }
+
+        var juego = await _context.Juegos
+            .FirstOrDefaultAsync(j => j.IdJuego == id && j.IdUsuario == userId, cancellationToken);
+
+        if (juego is null)
+        {
+            return NotFound(new { message = "Juego no encontrado." });
+        }
+
+        if (string.Equals(juego.Estado, "PENDIENTE", StringComparison.OrdinalIgnoreCase))
+        {
+            juego.Estado = "JUGANDO";
+            juego.FechaInicio ??= DateOnly.FromDateTime(DateTime.Today);
+        }
+
+        juego.HorasJugadas = Math.Max(0m, (juego.HorasJugadas ?? 0m) + request.HorasJugadas);
+        juego.Progreso = Math.Clamp((juego.Progreso ?? 0) + request.ProgresoSumar, 0, 100);
+
+        if (request.MarcarCompletado || juego.Progreso == 100)
+        {
+            juego.Estado = "COMPLETADO";
+            juego.Progreso = 100;
+            juego.FechaFin ??= DateOnly.FromDateTime(DateTime.Today);
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        var juegos = await LoadGamesAsync(userId, cancellationToken);
+        return Ok(BuildViewModel(juegos));
+    }
+
+    /// <summary>
     /// Quick-Log: suma rápidamente horas jugadas o porcentaje de progreso a un juego activo (solo Admin).
     /// </summary>
     [HttpPatch("quick-log/{id:int}")]
