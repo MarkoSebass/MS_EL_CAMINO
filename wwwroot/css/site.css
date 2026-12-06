@@ -4692,3 +4692,19 @@ a:focus-visible {
 .gaming-toast--success { border-color: rgba(16, 185, 129, 0.5); }
 .gaming-toast--error { border-color: rgba(239, 68, 68, 0.5); }
 .gaming-toast.is-leaving { opacity: 0; transform: translateY(-6px); }
+
+.gaming-modal__status-switcher {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gaming-modal__status-switcher label {
+    font-size: 0.82rem;
+    color: var(--smoke, #8A8A93);
+    font-weight: 600;
+}

@@ -1,4 +1,4 @@
-@using System.Globalization
+﻿@using System.Globalization
 @model MS_EL_CAMINO.ViewModels.GamingHubViewModel
 @{
     ViewData["Title"] = "Gaming Hub";
@@ -237,7 +237,6 @@
                 <option value="JUGANDO">Jugando</option>
                 <option value="COMPLETADO">Completado</option>
                 <option value="PENDIENTE">Pendiente</option>
-                <option value="ABANDONADO">Abandonado</option>
             </select>
         </div>
 
@@ -263,16 +262,41 @@
             </div>
 
             <div class="gaming-hall__list">
-                @for (var puesto = 1; puesto <= 5; puesto++)
+                @{
+                    var hallItems = Model.HallOfFame.Count > 0
+                        ? Model.HallOfFame.Select(h => (Pos: h.Posicion, Titulo: h.Juego.Titulo, Meta: h.Juego.CalificacionPersonal.HasValue ? $"{h.Juego.CalificacionPersonal.Value.ToString("0.#", CultureInfo.InvariantCulture)}/10" : $"{h.Juego.HorasJugadas.ToString("0.#", CultureInfo.InvariantCulture)} h")).ToList()
+                        : Model.Biblioteca
+                            .OrderByDescending(g => g.CalificacionPersonal ?? 0m)
+                            .ThenByDescending(g => g.HorasJugadas)
+                            .Take(5)
+                            .Select((g, idx) => (Pos: idx + 1, Titulo: g.Titulo, Meta: g.CalificacionPersonal.HasValue ? $"{g.CalificacionPersonal.Value.ToString("0.#", CultureInfo.InvariantCulture)}/10" : $"{g.HorasJugadas.ToString("0.#", CultureInfo.InvariantCulture)} h"))
+                            .ToList();
+                }
+                @if (hallItems.Count > 0)
                 {
-                    var medalla = puesto switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => "ðŸ…" };
-                    <div class="gaming-hall__entry">
-                        <span class="gaming-hall__medal" aria-hidden="true">@medalla</span>
-                        <span class="gaming-hall__rank">0@puesto</span>
-                        <span class="gaming-hall__game">@(puesto == 1 ? "Juego favorito" : $"{puesto}º lugar")</span>
-                        <span class="gaming-hall__placeholder">Por elegir</span>
-                    </div>
-
+                    @foreach (var item in hallItems)
+                    {
+                        var medalla = item.Pos switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => "🏅" };
+                        <div class="gaming-hall__entry">
+                            <span class="gaming-hall__medal" aria-hidden="true">@medalla</span>
+                            <span class="gaming-hall__rank">@($"0{item.Pos}")</span>
+                            <span class="gaming-hall__game">@item.Titulo</span>
+                            <span class="gaming-hall__placeholder">@item.Meta</span>
+                        </div>
+                    }
+                }
+                else
+                {
+                    @for (var puesto = 1; puesto <= 5; puesto++)
+                    {
+                        var medalla = puesto switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => "🏅" };
+                        <div class="gaming-hall__entry">
+                            <span class="gaming-hall__medal" aria-hidden="true">@medalla</span>
+                            <span class="gaming-hall__rank">@($"0{puesto}")</span>
+                            <span class="gaming-hall__game">@(puesto == 1 ? "Juego favorito" : $"{puesto}º lugar")</span>
+                            <span class="gaming-hall__placeholder">Por elegir</span>
+                        </div>
+                    }
                 }
             </div>
 

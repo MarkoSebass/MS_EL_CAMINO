@@ -76,6 +76,32 @@
         return true;
     }
 
+    async function updateGameStatus(game, newStatus) {
+        const res = await fetch(`/api/gaming-hub/editar/${game.idJuego}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+                idJuego: game.idJuego,
+                estado: newStatus,
+                progreso: newStatus === 'COMPLETADO' ? 100 : game.progreso,
+                horasJugadas: game.horasJugadas,
+                calificacionPersonal: game.calificacionPersonal,
+                fechaInicio: game.fechaInicio,
+                fechaFin: game.fechaFin,
+                imagenUrl: game.imagenUrl
+            })
+        });
+        if (!res.ok) {
+            showToast('No se pudo cambiar el estado.', 'error');
+            return;
+        }
+        state.data = await res.json();
+        renderLibrary();
+        showToast(`Estado actualizado a ${newStatus}.`, 'success');
+        const updated = (state.data.biblioteca || []).find((g) => g.idJuego === game.idJuego);
+        if (updated) openDetailModal(updated);
+    }
+
     // --- ANIMATED RULETA GAMER ---
     async function spinRoulette() {
         const pending = (state.data?.biblioteca || []).filter(
@@ -509,6 +535,25 @@
         addDetail('Inicio', formatDate(game.fechaInicio));
         addDetail('Fin', formatDate(game.fechaFin));
         info.appendChild(details);
+
+        const statusSwitcher = el('div', 'gaming-modal__status-switcher');
+        const statusLabel = el('label', null, 'Cambiar estado:');
+        statusLabel.htmlFor = 'gaming-modal-status-select';
+        const statusSelect = el('select', 'gaming-filter-select');
+        statusSelect.id = 'gaming-modal-status-select';
+        ['PENDIENTE', 'JUGANDO', 'COMPLETADO'].forEach((st) => {
+            const opt = el('option', null, st.charAt(0) + st.slice(1).toLowerCase());
+            opt.value = st;
+            if ((game.estadoKey || game.estado || '').toUpperCase() === st) opt.selected = true;
+            statusSelect.appendChild(opt);
+        });
+        const saveStatusBtn = el('button', 'gaming-quick-btn', 'Aplicar');
+        saveStatusBtn.type = 'button';
+        saveStatusBtn.addEventListener('click', () => updateGameStatus(game, statusSelect.value));
+        statusSwitcher.appendChild(statusLabel);
+        statusSwitcher.appendChild(statusSelect);
+        statusSwitcher.appendChild(saveStatusBtn);
+        info.appendChild(statusSwitcher);
 
         const actions = el('div', 'gaming-modal__actions');
         const statusUpper = (game.estado || '').toUpperCase();

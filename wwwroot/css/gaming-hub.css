@@ -123,7 +123,7 @@
 .gaming-summary-card__label { color: var(--smoke); font-family: var(--font-data); font-size: 8px; letter-spacing: .1em; }
 .gaming-summary-card strong { margin: 4px 0 1px; color: var(--lime); font-family: var(--font-display); font-size: 30px; line-height: 1.1; }
 .gaming-summary-card__detail { color: var(--smoke); font-size: 10px; }
-.gaming-summary-card--completed .gaming-summary-card__icon { color: var(--gaming-green); border-color: rgba(242, 177, 52, .23); background: rgba(242, 177, 52, .07); }
+.gaming-summary-card--completed .gaming-summary-card__icon { color: #10B981; border-color: rgba(16, 185, 129, .28); background: rgba(16, 185, 129, .09); }
 .gaming-summary-card--playing .gaming-summary-card__icon { color: var(--gaming-blue); border-color: rgba(237, 234, 227, .23); background: rgba(237, 234, 227, .07); }
 .gaming-summary-card--pending .gaming-summary-card__icon { color: var(--ray); border-color: rgba(242, 177, 52, .23); background: rgba(242, 177, 52, .07); }
 
