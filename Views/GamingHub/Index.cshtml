@@ -99,13 +99,21 @@
                         <h3>@juegoActual.Titulo</h3>
                         <p class="gaming-now__genre">@(string.IsNullOrWhiteSpace(juegoActual.Genero) ? "Una nueva aventura" : juegoActual.Genero)</p>
                         <div class="gaming-progress">
-                            <div class="gaming-progress__heading"><span>Capítulo actual</span><span>Por registrar</span></div>
+                            <div class="gaming-progress__heading"><span>Progreso de aventura</span><span>@juegoActual.Progreso%</span></div>
 
-                            <div class="gaming-progress__track" aria-label="Avance por registrar"></div>
+                            <div class="gaming-progress__track" aria-label="Avance de @juegoActual.Progreso%">
+                                <div class="gaming-progress__fill" style="width: @(juegoActual.Progreso)%"></div>
+                            </div>
 
                         </div>
 
-                        <div class="gaming-now__objective"><i class="bi bi-compass" aria-hidden="true"></i><span><small>OBJETIVO ACTUAL</small><strong>La próxima misión está por escribirse.</strong></span></div>
+                        <div class="gaming-now__objective">
+                            <i class="bi bi-clock-history" aria-hidden="true"></i>
+                            <span><small>TIEMPO INVERTIDO</small><strong>@juegoActual.HorasJugadas.ToString("0.#", CultureInfo.InvariantCulture) h jugadas</strong></span>
+                            <button type="button" class="gaming-session-start-btn" id="gaming-now-session-btn" data-game-id="@juegoActual.IdJuego">
+                                <i class="bi bi-play-fill" aria-hidden="true"></i> Iniciar sesión
+                            </button>
+                        </div>
 
                     </div>
 
@@ -136,20 +144,20 @@
             </div>
 
             <dl class="gaming-profile__list">
-                <div><dt>Jugador desde</dt><dd>Por definir</dd></div>
+                <div><dt>Plataforma favorita</dt><dd>@Model.Estadisticas.PlataformaFavorita</dd></div>
 
-                <div><dt>Plataforma favorita</dt><dd>Por definir</dd></div>
+                <div><dt>Género favorito</dt><dd>@Model.Estadisticas.GeneroFavorito</dd></div>
 
-                <div><dt>Género favorito</dt><dd>Por definir</dd></div>
+                <div><dt>Horas totales</dt><dd>@Model.Estadisticas.HorasTotalesJugadas.ToString("0.#", CultureInfo.InvariantCulture) h</dd></div>
 
-                <div><dt>Saga favorita</dt><dd>Por definir</dd></div>
+                <div><dt>Promedio por juego</dt><dd>@Model.Estadisticas.PromedioHorasPorJuego.ToString("0.#", CultureInfo.InvariantCulture) h</dd></div>
 
-                <div><dt>Juego favorito</dt><dd>Por definir</dd></div>
+                <div><dt>Juego más largo</dt><dd>@Model.Estadisticas.JuegoMasLargo (@Model.Estadisticas.JuegoMasLargoHoras.ToString("0.#", CultureInfo.InvariantCulture) h)</dd></div>
 
-                <div><dt>Universo favorito</dt><dd>Por definir</dd></div>
+                <div><dt>Completados</dt><dd>@Model.Estadisticas.JuegosCompletados de @Model.TotalJuegos</dd></div>
 
             </dl>
-            <p class="gaming-profile__note"><i class="bi bi-info-circle" aria-hidden="true"></i> Este perfil se podrá personalizar cuando registremos tus preferencias.</p>
+            <p class="gaming-profile__note"><i class="bi bi-stars" aria-hidden="true"></i> Estadísticas calculadas en tiempo real a partir de tu colección.</p>
         </aside></div>
 
     </section>
@@ -348,6 +356,9 @@
         </div>
 
     </section>
+
+    <div id="gaming-session-hud" class="gaming-session-hud" hidden></div>
+    <div id="gaming-toast-container" class="gaming-toast-container" aria-live="polite"></div>
 
 </div>
 

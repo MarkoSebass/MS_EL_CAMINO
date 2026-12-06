@@ -1,11 +1,15 @@
 (() => {
     'use strict';
 
+    const SESSION_STORAGE_KEY = 'gamingHubActiveSession';
+
     const state = {
         data: null,
         search: '',
         statusFilter: 'TODOS',
-        selectedGame: null
+        selectedGame: null,
+        session: null,
+        sessionIntervalId: null
     };
 
     const el = (tag, className, text) => {
@@ -19,11 +23,36 @@
     const formatScore = (score) => (score !== null && score !== undefined ? `${score}/10` : 'Sin calificar');
     const formatDate = (dateStr) => dateStr || 'Por definir';
 
+    const formatTimer = (totalSeconds) => {
+        const s = Math.max(0, Math.floor(totalSeconds));
+        const hrs = String(Math.floor(s / 3600)).padStart(2, '0');
+        const mins = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+        const secs = String(s % 60).padStart(2, '0');
+        return `${hrs}:${mins}:${secs}`;
+    };
+
+    function showToast(message, type = 'info') {
+        const container = document.getElementById('gaming-toast-container');
+        if (!container) return;
+
+        const toast = el('div', `gaming-toast gaming-toast--${type}`);
+        const iconClass = type === 'success' ? 'bi-check-circle-fill' : type === 'error' ? 'bi-exclamation-triangle-fill' : 'bi-controller';
+        toast.appendChild(el('i', `bi ${iconClass}`));
+        toast.appendChild(el('span', null, message));
+        container.appendChild(toast);
+
+        setTimeout(() => {
+            toast.classList.add('is-leaving');
+            setTimeout(() => toast.remove(), 260);
+        }, 3200);
+    }
+
     async function fetchDashboard() {
         const res = await fetch('/api/gaming-hub', { headers: { Accept: 'application/json' } });
         if (!res.ok) throw new Error('No se pudo cargar Gaming Hub.');
         state.data = await res.json();
         renderLibrary();
+        restoreSessionIfAny();
     }
 
     async function quickLogGame(idJuego, horasSumar, progresoSumar) {
@@ -33,26 +62,306 @@
             body: JSON.stringify({ horasSumar, progresoSumar })
         });
         if (!res.ok) {
-            window.alert('No se pudo registrar el avance.');
-            return;
+            showToast('No se pudo registrar el avance.', 'error');
+            return false;
         }
         state.data = await res.json();
         renderLibrary();
+        showToast('Avance registrado en tu historia.', 'success');
 
         if (state.selectedGame && state.selectedGame.idJuego === idJuego) {
             const updated = (state.data.biblioteca || []).find((g) => g.idJuego === idJuego);
             if (updated) openDetailModal(updated);
         }
+        return true;
     }
 
+    // --- ANIMATED RULETA GAMER ---
     async function spinRoulette() {
-        const res = await fetch('/api/gaming-hub/ruleta', { headers: { Accept: 'application/json' } });
-        if (!res.ok) {
-            window.alert('No tienes juegos pendientes en tu colección para la ruleta.');
+        const pending = (state.data?.biblioteca || []).filter(
+            (g) => (g.estadoKey || g.estado || '').toUpperCase() === 'PENDIENTE'
+        );
+
+        if (pending.length === 0) {
+            showToast('No tienes juegos pendientes en tu colección para la ruleta.', 'error');
             return;
         }
-        const game = await res.json();
-        openDetailModal(game);
+
+        closeModal();
+
+        const overlay = el('div', 'gaming-modal-overlay');
+        overlay.id = 'gaming-detail-modal';
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) closeModal();
+        });
+
+        const modal = el('div', 'gaming-modal gaming-roulette-modal card');
+        const closeBtn = el('button', 'gaming-modal__close', '×');
+        closeBtn.type = 'button';
+        closeBtn.setAttribute('aria-label', 'Cerrar');
+        closeBtn.addEventListener('click', closeModal);
+        modal.appendChild(closeBtn);
+
+        const header = el('div', 'gaming-roulette-modal__header');
+        header.appendChild(el('span', 'gaming-eyebrow', 'RULETA GAMER'));
+        header.appendChild(el('h3', null, 'Eligiendo tu próxima aventura...'));
+        modal.appendChild(header);
+
+        const slotBox = el('div', 'gaming-roulette-slot');
+        const slotPlatform = el('span', 'gaming-game-platform', 'PREPARANDO');
+        const slotTitle = el('div', 'gaming-roulette-slot__title', '...');
+        const slotGenre = el('p', 'gaming-modal__genre', '');
+        slotBox.appendChild(slotPlatform);
+        slotBox.appendChild(slotTitle);
+        slotBox.appendChild(slotGenre);
+        modal.appendChild(slotBox);
+
+        const actions = el('div', 'gaming-roulette-modal__actions');
+        actions.hidden = true;
+        modal.appendChild(actions);
+
+        overlay.appendChild(modal);
+        document.body.appendChild(overlay);
+
+        // Animate through pending games
+        const totalSteps = 16;
+        let step = 0;
+        const chosen = pending[Math.floor(Math.random() * pending.length)];
+
+        const runStep = () => {
+            if (!document.getElementById('gaming-detail-modal')) return;
+
+            const candidate = step === totalSteps - 1
+                ? chosen
+                : pending[Math.floor(Math.random() * pending.length)];
+
+            slotPlatform.textContent = candidate.plataforma || 'Sin plataforma';
+            slotTitle.textContent = candidate.titulo;
+            slotGenre.textContent = candidate.genero || 'Aventura';
+
+            step++;
+            if (step < totalSteps) {
+                const delay = 55 + Math.pow(step, 1.65) * 6;
+                setTimeout(runStep, delay);
+            } else {
+                slotBox.classList.add('is-winner');
+                header.querySelector('h3').textContent = '¡Tu próxima partida está lista!';
+                actions.hidden = false;
+                actions.replaceChildren();
+
+                const playBtn = el('button', 'gaming-session-start-btn', '¡Jugar ahora!');
+                playBtn.type = 'button';
+                playBtn.addEventListener('click', () => {
+                    closeModal();
+                    startSession(chosen);
+                });
+
+                const detailBtn = el('button', 'gaming-quick-btn', 'Ver detalles');
+                detailBtn.type = 'button';
+                detailBtn.addEventListener('click', () => openDetailModal(chosen));
+
+                const respinBtn = el('button', 'gaming-quick-btn', 'Girar de nuevo');
+                respinBtn.type = 'button';
+                respinBtn.addEventListener('click', spinRoulette);
+
+                actions.appendChild(playBtn);
+                actions.appendChild(detailBtn);
+                actions.appendChild(respinBtn);
+            }
+        };
+
+        runStep();
+    }
+
+    // --- LIVE GAMING SESSION HUD ---
+    function getElapsedSeconds() {
+        if (!state.session) return 0;
+        if (state.session.paused) return state.session.accumulatedSeconds;
+        return state.session.accumulatedSeconds + Math.floor((Date.now() - state.session.startedAt) / 1000);
+    }
+
+    function saveSessionToStorage() {
+        if (!state.session) {
+            localStorage.removeItem(SESSION_STORAGE_KEY);
+            return;
+        }
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(state.session));
+    }
+
+    function restoreSessionIfAny() {
+        try {
+            const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.idJuego && parsed.titulo) {
+                state.session = parsed;
+                renderSessionHud();
+                startSessionTicker();
+            }
+        } catch {
+            localStorage.removeItem(SESSION_STORAGE_KEY);
+        }
+    }
+
+    function startSession(game) {
+        if (!game) return;
+        state.session = {
+            idJuego: game.idJuego,
+            titulo: game.titulo,
+            plataforma: game.plataforma,
+            imagenUrl: game.imagenUrl,
+            progresoActual: game.progreso || 0,
+            startedAt: Date.now(),
+            accumulatedSeconds: 0,
+            paused: false
+        };
+        saveSessionToStorage();
+        renderSessionHud();
+        startSessionTicker();
+        showToast(`Sesión iniciada: ${game.titulo}`, 'info');
+    }
+
+    function togglePauseSession() {
+        if (!state.session) return;
+        if (state.session.paused) {
+            state.session.startedAt = Date.now();
+            state.session.paused = false;
+        } else {
+            state.session.accumulatedSeconds = getElapsedSeconds();
+            state.session.paused = true;
+        }
+        saveSessionToStorage();
+        renderSessionHud();
+    }
+
+    function discardSession() {
+        if (state.sessionIntervalId) {
+            clearInterval(state.sessionIntervalId);
+            state.sessionIntervalId = null;
+        }
+        state.session = null;
+        saveSessionToStorage();
+        const hud = document.getElementById('gaming-session-hud');
+        if (hud) {
+            hud.hidden = true;
+            hud.replaceChildren();
+        }
+    }
+
+    function startSessionTicker() {
+        if (state.sessionIntervalId) clearInterval(state.sessionIntervalId);
+        state.sessionIntervalId = setInterval(() => {
+            const timerEl = document.getElementById('gaming-session-timer');
+            if (timerEl && state.session) {
+                timerEl.textContent = formatTimer(getElapsedSeconds());
+            }
+        }, 1000);
+    }
+
+    function openFinishSessionModal() {
+        if (!state.session) return;
+        const elapsedSec = getElapsedSeconds();
+        const computedHours = Math.max(0.1, Math.round((elapsedSec / 3600) * 10) / 10);
+
+        closeModal();
+        const overlay = el('div', 'gaming-modal-overlay');
+        overlay.id = 'gaming-detail-modal';
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) closeModal();
+        });
+
+        const modal = el('div', 'gaming-modal gaming-finish-modal card');
+        const closeBtn = el('button', 'gaming-modal__close', '×');
+        closeBtn.type = 'button';
+        closeBtn.addEventListener('click', closeModal);
+        modal.appendChild(closeBtn);
+
+        modal.appendChild(el('span', 'gaming-eyebrow', 'RESUMEN DE SESIÓN'));
+        modal.appendChild(el('h3', null, state.session.titulo));
+        modal.appendChild(el('p', 'gaming-modal__genre', `Tiempo jugado: ${formatTimer(elapsedSec)} (${computedHours} h)`));
+
+        const progWrap = el('div', 'gaming-finish-modal__field');
+        const progLabel = el('label', null, '¿Cuánto avanzaste en esta sesión? (+0% a +50%)');
+        progLabel.htmlFor = 'session-progress-range';
+        const progValue = el('strong', 'gaming-finish-modal__val', '+5%');
+        const progInput = document.createElement('input');
+        progInput.type = 'range';
+        progInput.id = 'session-progress-range';
+        progInput.min = '0';
+        progInput.max = '50';
+        progInput.step = '5';
+        progInput.value = '5';
+        progInput.addEventListener('input', () => {
+            progValue.textContent = `+${progInput.value}%`;
+        });
+        progWrap.appendChild(progLabel);
+        progWrap.appendChild(progInput);
+        progWrap.appendChild(progValue);
+        modal.appendChild(progWrap);
+
+        const actions = el('div', 'gaming-modal__actions');
+        const saveBtn = el('button', 'gaming-session-start-btn', 'Guardar sesión');
+        saveBtn.type = 'button';
+        saveBtn.addEventListener('click', async () => {
+            saveBtn.disabled = true;
+            const ok = await quickLogGame(state.session.idJuego, computedHours, Number(progInput.value));
+            if (ok) {
+                discardSession();
+                closeModal();
+            } else {
+                saveBtn.disabled = false;
+            }
+        });
+
+        const cancelBtn = el('button', 'gaming-quick-btn', 'Seguir jugando');
+        cancelBtn.type = 'button';
+        cancelBtn.addEventListener('click', closeModal);
+
+        actions.appendChild(saveBtn);
+        actions.appendChild(cancelBtn);
+        modal.appendChild(actions);
+
+        overlay.appendChild(modal);
+        document.body.appendChild(overlay);
+    }
+
+    function renderSessionHud() {
+        const hud = document.getElementById('gaming-session-hud');
+        if (!hud || !state.session) return;
+
+        hud.hidden = false;
+        hud.replaceChildren();
+
+        const pulse = el('span', `gaming-session-hud__pulse ${state.session.paused ? 'is-paused' : ''}`);
+        const info = el('div', 'gaming-session-hud__info');
+        info.appendChild(el('small', null, state.session.paused ? 'SESIÓN EN PAUSA' : 'SESIÓN EN VIVO'));
+        info.appendChild(el('strong', null, state.session.titulo));
+
+        const timer = el('span', 'gaming-session-hud__timer', formatTimer(getElapsedSeconds()));
+        timer.id = 'gaming-session-timer';
+
+        const controls = el('div', 'gaming-session-hud__controls');
+        const pauseBtn = el('button', 'gaming-session-hud__btn', state.session.paused ? 'Reanudar' : 'Pausar');
+        pauseBtn.type = 'button';
+        pauseBtn.addEventListener('click', togglePauseSession);
+
+        const finishBtn = el('button', 'gaming-session-hud__btn gaming-session-hud__btn--finish', 'Finalizar');
+        finishBtn.type = 'button';
+        finishBtn.addEventListener('click', openFinishSessionModal);
+
+        const discardBtn = el('button', 'gaming-session-hud__btn gaming-session-hud__btn--discard', '×');
+        discardBtn.type = 'button';
+        discardBtn.title = 'Descartar sesión';
+        discardBtn.addEventListener('click', discardSession);
+
+        controls.appendChild(pauseBtn);
+        controls.appendChild(finishBtn);
+        controls.appendChild(discardBtn);
+
+        hud.appendChild(pulse);
+        hud.appendChild(info);
+        hud.appendChild(timer);
+        hud.appendChild(controls);
     }
 
     function getFilteredGames() {
@@ -189,8 +498,20 @@
         addDetail('Fin', formatDate(game.fechaFin));
         info.appendChild(details);
 
-        if ((game.estado || '').toUpperCase() === 'JUGANDO') {
-            const actions = el('div', 'gaming-modal__actions');
+        const actions = el('div', 'gaming-modal__actions');
+        const statusUpper = (game.estado || '').toUpperCase();
+
+        if (statusUpper === 'JUGANDO' || statusUpper === 'PENDIENTE') {
+            const sessionBtn = el('button', 'gaming-session-start-btn', 'Iniciar sesión en vivo');
+            sessionBtn.type = 'button';
+            sessionBtn.addEventListener('click', () => {
+                closeModal();
+                startSession(game);
+            });
+            actions.appendChild(sessionBtn);
+        }
+
+        if (statusUpper === 'JUGANDO') {
             const btnHour = el('button', 'gaming-quick-btn', '+1 h jugadas');
             btnHour.type = 'button';
             btnHour.addEventListener('click', () => quickLogGame(game.idJuego, 1, 0));
@@ -201,6 +522,9 @@
 
             actions.appendChild(btnHour);
             actions.appendChild(btnProg);
+        }
+
+        if (actions.children.length > 0) {
             info.appendChild(actions);
         }
 
@@ -214,6 +538,7 @@
         const searchInput = document.getElementById('gaming-search-input');
         const statusFilter = document.getElementById('gaming-status-filter');
         const rouletteBtn = document.getElementById('gaming-roulette-btn');
+        const nowSessionBtn = document.getElementById('gaming-now-session-btn');
 
         if (searchInput) {
             searchInput.addEventListener('input', (e) => {
@@ -233,8 +558,17 @@
             rouletteBtn.addEventListener('click', spinRoulette);
         }
 
+        if (nowSessionBtn) {
+            nowSessionBtn.addEventListener('click', () => {
+                const gameId = Number(nowSessionBtn.dataset.gameId);
+                const game = (state.data?.biblioteca || []).find((g) => g.idJuego === gameId) || state.data?.juegoActual;
+                if (game) startSession(game);
+            });
+        }
+
         fetchDashboard().catch((err) => {
             console.error(err);
+            showToast('No se pudo cargar tu biblioteca.', 'error');
         });
     });
 })();

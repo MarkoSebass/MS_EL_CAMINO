@@ -4488,3 +4488,207 @@ a:focus-visible {
         animation: none;
     }
 }
+
+/* --- Gaming Hub: Live Session HUD, Animated Roulette & Toasts --- */
+.gaming-progress__fill {
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--ray, #F2B134), #ffd37a);
+    transition: width 0.35s ease;
+}
+
+.gaming-session-start-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.5rem 0.95rem;
+    border: 1px solid rgba(242, 177, 52, 0.55);
+    border-radius: 999px;
+    background: rgba(242, 177, 52, 0.16);
+    color: var(--ray, #F2B134);
+    font-weight: 600;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.gaming-session-start-btn:hover {
+    background: rgba(242, 177, 52, 0.28);
+    transform: translateY(-1px);
+}
+
+.gaming-session-hud {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 1080;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid rgba(242, 177, 52, 0.4);
+    border-radius: 14px;
+    background: rgba(14, 14, 16, 0.94);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    color: var(--lime, #EDEAE3);
+}
+
+.gaming-session-hud[hidden] {
+    display: none;
+}
+
+.gaming-session-hud__pulse {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #10B981;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+    animation: gamingPulse 1.6s infinite;
+    flex-shrink: 0;
+}
+
+.gaming-session-hud__pulse.is-paused {
+    background: var(--ray, #F2B134);
+    animation: none;
+}
+
+@keyframes gamingPulse {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+    70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+.gaming-session-hud__info {
+    display: flex;
+    flex-direction: column;
+    min-width: 110px;
+    max-width: 190px;
+}
+
+.gaming-session-hud__info small {
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    color: var(--smoke, #8A8A93);
+}
+
+.gaming-session-hud__info strong {
+    font-size: 0.88rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gaming-session-hud__timer {
+    font-family: var(--font-data, monospace);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--ray, #F2B134);
+}
+
+.gaming-session-hud__controls {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.gaming-session-hud__btn {
+    padding: 0.32rem 0.65rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--lime, #EDEAE3);
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.gaming-session-hud__btn--finish {
+    border-color: rgba(16, 185, 129, 0.5);
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+}
+
+.gaming-session-hud__btn--discard {
+    padding: 0.32rem 0.5rem;
+    color: var(--smoke, #8A8A93);
+}
+
+.gaming-roulette-modal {
+    max-width: 480px;
+    text-align: center;
+    padding: 2rem 1.75rem;
+}
+
+.gaming-roulette-slot {
+    margin: 1.25rem 0;
+    padding: 1.5rem 1rem;
+    border: 1px dashed rgba(242, 177, 52, 0.4);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.03);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.gaming-roulette-slot.is-winner {
+    border-style: solid;
+    border-color: var(--ray, #F2B134);
+    box-shadow: 0 0 28px rgba(242, 177, 52, 0.2);
+}
+
+.gaming-roulette-slot__title {
+    margin: 0.45rem 0 0.25rem;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--lime, #EDEAE3);
+}
+
+.gaming-roulette-modal__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.6rem;
+}
+
+.gaming-finish-modal {
+    max-width: 440px;
+    padding: 1.75rem;
+}
+
+.gaming-finish-modal__field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 1rem 0 1.25rem;
+}
+
+.gaming-finish-modal__val {
+    font-family: var(--font-data, monospace);
+    color: var(--ray, #F2B134);
+}
+
+.gaming-toast-container {
+    position: fixed;
+    top: 5rem;
+    right: 1.25rem;
+    z-index: 1100;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.gaming-toast {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.65rem 1rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(22, 22, 26, 0.96);
+    color: var(--lime, #EDEAE3);
+    font-size: 0.875rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.gaming-toast--success { border-color: rgba(16, 185, 129, 0.5); }
+.gaming-toast--error { border-color: rgba(239, 68, 68, 0.5); }
+.gaming-toast.is-leaving { opacity: 0; transform: translateY(-6px); }
