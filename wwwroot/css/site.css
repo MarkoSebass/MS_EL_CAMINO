@@ -4708,3 +4708,97 @@ a:focus-visible {
     color: var(--smoke, #8A8A93);
     font-weight: 600;
 }
+
+.gaming-danger-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.5rem 0.95rem;
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    border-radius: 10px;
+    background: rgba(239, 68, 68, 0.14);
+    color: #fca5a5;
+    font-weight: 600;
+    font-size: 0.875rem;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.gaming-danger-btn:hover {
+    background: rgba(239, 68, 68, 0.26);
+    border-color: rgba(239, 68, 68, 0.7);
+    color: #fecaca;
+    transform: translateY(-1px);
+}
+
+/* --- Gaming Hub: Full Responsive --- */
+@media (max-width: 767.98px) {
+    .gaming-library-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+    }
+
+    .gaming-search-box,
+    .gaming-filter-select {
+        width: 100%;
+    }
+
+    .gaming-now__objective {
+        flex-wrap: wrap;
+        gap: 0.65rem;
+    }
+
+    .gaming-session-start-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .gaming-modal__actions {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .gaming-modal__actions .gaming-quick-btn,
+    .gaming-modal__actions .gaming-session-start-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .gaming-modal__status-switcher {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .gaming-modal__status-switcher .gaming-quick-btn {
+        width: 100%;
+    }
+
+    .gaming-toast-container {
+        left: 0.75rem;
+        right: 0.75rem;
+        top: 4.25rem;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .gaming-session-hud {
+        left: 0.75rem;
+        right: 0.75rem;
+        bottom: 0.75rem;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.6rem;
+        padding: 0.75rem;
+    }
+
+    .gaming-session-hud__info {
+        max-width: calc(100% - 90px);
+    }
+
+    .gaming-session-hud__controls {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
