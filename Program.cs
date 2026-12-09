@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using Npgsql;
 using MS_EL_CAMINO.Data;
+using MS_EL_CAMINO.Hubs;
 using MS_EL_CAMINO.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,24 +12,52 @@ var builder = WebApplication.CreateBuilder(args);
 // ============================================================================
 // 1. CONFIGURACIÓN DE BASE DE DATOS (Entity Framework Core con PostgreSQL / Supabase)
 // ============================================================================
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+
+var npgsqlBuilder = new NpgsqlConnectionStringBuilder(connectionString)
 {
-    options.UseNpgsql(connectionString, npgsqlOptions =>
+    Pooling = true,
+    MinPoolSize = 5,
+    MaxPoolSize = 50,
+    ConnectionIdleLifetime = 300,
+    ConnectionPruningInterval = 10,
+    Timeout = 15,
+    CommandTimeout = 30,
+    KeepAlive = 30,
+    NoResetOnClose = true,
+    MaxAutoPrepare = 0 // Recomendado para PgBouncer Transaction Pooler (puerto 6543)
+};
+
+builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
+{
+    options.UseNpgsql(npgsqlBuilder.ConnectionString, npgsqlOptions =>
     {
+        npgsqlOptions.CommandTimeout(30);
         // Reintentos automáticos para conexiones remotas / cloud (Supabase Pooler)
         npgsqlOptions.EnableRetryOnFailure(
             maxRetryCount: 5,
             maxRetryDelay: TimeSpan.FromSeconds(5),
             errorCodesToAdd: null);
     });
+    options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
 });
 
 // ============================================================================
-// 2. INYECCIÓN DE DEPENDENCIAS (Servicios de Aplicación)
+// 2. INYECCIÓN DE DEPENDENCIAS (Servicios de Aplicación, Caché y SignalR)
 // ============================================================================
+builder.Services.AddMemoryCache();
+builder.Services.AddResponseCaching();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.AddSignalR();
 builder.Services.AddScoped<IPasswordHasherService, PasswordHasherService>();
 builder.Services.AddScoped<IGamingHubService, GamingHubService>();
+builder.Services.AddHttpClient<IStorageService, SupabaseStorageService>();
 
 // ============================================================================
 // 3. CONFIGURACIÓN DE AUTENTICACIÓN Y COOKIES
@@ -88,9 +119,10 @@ builder.Services.AddSwaggerGen(options =>
     {
         Title = "EL CAMINO API",
         Version = "v1",
-        Description = "API de EL CAMINO. Inicia sesión en la aplicación para acceder a las rutas protegidas. " +
-            "Las operaciones de escritura requieren el rol ADMIN y el encabezado antifalsificación X-CSRF-TOKEN, " +
-            "que se obtiene en GET /api/gaming-hub/antiforgery. Los recursos se limitan al usuario autenticado.",
+        Description = "EL CAMINO es una API para consultar y administrar tu colección tecnológica, tus futuras adquisiciones y tu biblioteca de videojuegos. " +
+            "Inicia sesión en la aplicación para acceder a las rutas protegidas. Las operaciones administrativas de escritura requieren el rol ADMIN " +
+            "y el token antifalsificación X-CSRF-TOKEN, que se obtiene en GET /api/catalogo/antiforgery o GET /api/gaming-hub/antiforgery. " +
+            "Los recursos se limitan al usuario autenticado.",
         Contact = new OpenApiContact
         {
             Name = "El Camino Team",
@@ -123,18 +155,18 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 // ============================================================================
-// WARMUP DE CONEXIÓN A SUPABASE (Evita el fallo inicial de conexión en frío)
+// VERIFICACIÓN DE CONEXIÓN A SUPABASE
 // ============================================================================
 try
 {
-    using var scope = app.Services.CreateScope();
+    await using var scope = app.Services.CreateAsyncScope();
     var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    var canConnect = dbContext.Database.CanConnect();
+    var canConnect = await dbContext.Database.CanConnectAsync(app.Lifetime.ApplicationStopping);
     app.Logger.LogInformation("Verificación inicial de base de datos Supabase: {Status}", canConnect ? "Conectado" : "Pendiente");
 }
 catch (Exception ex)
 {
-    app.Logger.LogWarning("Calentamiento inicial de BD diferido: {Message}", ex.Message);
+    app.Logger.LogWarning(ex, "Verificación inicial de base de datos diferida.");
 }
 
 // ============================================================================
@@ -158,6 +190,7 @@ app.UseSwaggerUI(c =>
     c.RoutePrefix = "swagger"; // Disponible en /swagger
 });
 
+app.UseResponseCompression();
 app.UseHttpsRedirection();
 
 // Páginas de error con la identidad del sitio (404, 403…), salvo en la API, que responde JSON
@@ -165,9 +198,16 @@ app.UseWhen(
     context => !context.Request.Path.StartsWithSegments("/api"),
     branch => branch.UseStatusCodePagesWithReExecute("/Home/Error", "?code={0}"));
 
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers.CacheControl = "public,max-age=604800";
+    }
+});
 
 app.UseRouting();
+app.UseResponseCaching();
 
 // Middlewares de Autenticación y Autorización en el orden correcto
 app.UseAuthentication();
@@ -176,6 +216,7 @@ app.UseAuthorization();
 // ============================================================================
 // 7. ENRUTAMIENTO (La página de inicio es pública; Catálogo, Setup y Gaming Hub exigen sesión)
 // ============================================================================
+app.MapHub<CatalogoHub>("/hubs/catalogo");
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
