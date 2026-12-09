@@ -534,6 +534,21 @@
         document.body.style.removeProperty('padding-right');
     }
 
+    async function hideAndRemoveModal(modalEl) {
+        if (!modalEl) return;
+        if (window.bootstrap?.Modal) {
+            const instance = window.bootstrap.Modal.getInstance(modalEl);
+            if (instance) {
+                await new Promise((resolve) => {
+                    modalEl.addEventListener('hidden.bs.modal', resolve, { once: true });
+                    instance.hide();
+                });
+                return;
+            }
+        }
+        modalEl.remove();
+    }
+
     function openConfirmStatusModal(game, newStatus) {
         const existingConfirm = document.getElementById('gaming-confirm-modal');
         if (existingConfirm) existingConfirm.remove();
@@ -560,8 +575,14 @@
         header.appendChild(closeBtn);
 
         const body = el('div', 'modal-body');
-        const msg = el('p', 'mb-0', `¿Confirmas cambiar el estado de "${game.titulo}" a ${newStatus}?`);
-        body.appendChild(msg);
+        const box = el('div', 'gaming-confirm-box');
+        const icon = el('div', 'gaming-confirm-box__icon');
+        icon.innerHTML = '<i class="bi bi-arrow-repeat" aria-hidden="true"></i>';
+        const text = el('div', 'gaming-confirm-box__text');
+        text.innerHTML = `¿Confirmas cambiar el estado de <strong>${game.titulo}</strong> a <strong>${newStatus}</strong>?`;
+        box.appendChild(icon);
+        box.appendChild(text);
+        body.appendChild(box);
 
         const footer = el('div', 'modal-footer catalog-detail-modal__footer');
         const cancelBtn = el('button', 'btn gaming-quick-btn', 'Cancelar');
@@ -572,10 +593,7 @@
         confirmBtn.type = 'button';
         confirmBtn.addEventListener('click', async () => {
             confirmBtn.disabled = true;
-            if (window.bootstrap?.Modal) {
-                window.bootstrap.Modal.getInstance(modalEl)?.hide();
-            }
-            modalEl.remove();
+            await hideAndRemoveModal(modalEl);
             await updateGameStatus(game, newStatus);
         });
 
@@ -593,6 +611,11 @@
             const bsModal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
             modalEl.addEventListener('hidden.bs.modal', () => modalEl.remove(), { once: true });
             bsModal.show();
+        } else {
+            modalEl.remove();
+            if (window.confirm(`¿Confirmas cambiar el estado de "${game.titulo}" a ${newStatus}?`)) {
+                updateGameStatus(game, newStatus);
+            }
         }
     }
 
@@ -622,7 +645,14 @@
         header.appendChild(closeBtn);
 
         const body = el('div', 'modal-body');
-        body.appendChild(el('p', 'mb-0', `Se eliminará "${game.titulo}" de tu historial. Esta acción no se puede deshacer.`));
+        const box = el('div', 'gaming-confirm-box gaming-confirm-box--danger');
+        const icon = el('div', 'gaming-confirm-box__icon');
+        icon.innerHTML = '<i class="bi bi-exclamation-triangle" aria-hidden="true"></i>';
+        const text = el('div', 'gaming-confirm-box__text');
+        text.innerHTML = `Se eliminará <strong>${game.titulo}</strong> de tu historial. Esta acción no se puede deshacer.`;
+        box.appendChild(icon);
+        box.appendChild(text);
+        body.appendChild(box);
 
         const footer = el('div', 'modal-footer catalog-detail-modal__footer');
         const cancelBtn = el('button', 'btn gaming-quick-btn', 'Cancelar');
@@ -633,15 +663,166 @@
         confirmBtn.type = 'button';
         confirmBtn.addEventListener('click', async () => {
             confirmBtn.disabled = true;
-            if (window.bootstrap?.Modal) {
-                window.bootstrap.Modal.getInstance(modalEl)?.hide();
-            }
-            modalEl.remove();
+            await hideAndRemoveModal(modalEl);
             await deleteGame(game);
         });
 
         footer.appendChild(cancelBtn);
         footer.appendChild(confirmBtn);
+
+        content.appendChild(header);
+        content.appendChild(body);
+        content.appendChild(footer);
+        dialog.appendChild(content);
+        modalEl.appendChild(dialog);
+        document.body.appendChild(modalEl);
+
+        if (window.bootstrap?.Modal) {
+            const bsModal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+            modalEl.addEventListener('hidden.bs.modal', () => modalEl.remove(), { once: true });
+            bsModal.show();
+        } else {
+            modalEl.remove();
+            if (window.confirm(`¿Eliminar "${game.titulo}" de tu biblioteca?`)) {
+                deleteGame(game);
+            }
+        }
+    }
+
+    function openEditModal(game) {
+        const existingEdit = document.getElementById('gaming-edit-modal');
+        if (existingEdit) existingEdit.remove();
+
+        const modalEl = el('div', 'modal fade catalog-detail-modal');
+        modalEl.id = 'gaming-edit-modal';
+        modalEl.tabIndex = -1;
+        modalEl.setAttribute('aria-hidden', 'true');
+
+        const dialog = el('div', 'modal-dialog modal-dialog-centered modal-lg');
+        const content = el('div', 'modal-content');
+
+        const header = el('div', 'modal-header');
+        const headerLeft = el('div');
+        const kicker = el('span', 'catalog-detail-modal__kicker');
+        kicker.innerHTML = '<i class="bi bi-pencil-square" aria-hidden="true"></i> EDITAR JUEGO';
+        headerLeft.appendChild(kicker);
+        headerLeft.appendChild(el('h2', 'modal-title', game.titulo));
+        const closeBtn = el('button', 'btn-close btn-close-white');
+        closeBtn.type = 'button';
+        closeBtn.setAttribute('data-bs-dismiss', 'modal');
+        closeBtn.setAttribute('aria-label', 'Cerrar');
+        header.appendChild(headerLeft);
+        header.appendChild(closeBtn);
+
+        const body = el('div', 'modal-body');
+        const form = el('form', 'gaming-edit-grid');
+        form.id = 'gaming-edit-form';
+
+        const toDateInput = (val) => (val ? String(val).slice(0, 10) : '');
+
+        const addField = (labelText, id, inputEl, fullWidth = false) => {
+            const wrap = el('div', fullWidth ? 'gaming-edit-field gaming-edit-field--full' : 'gaming-edit-field');
+            const lbl = el('label', null, labelText);
+            lbl.htmlFor = id;
+            inputEl.id = id;
+            wrap.appendChild(lbl);
+            wrap.appendChild(inputEl);
+            form.appendChild(wrap);
+            return inputEl;
+        };
+
+        const estadoSelect = el('select');
+        ['PENDIENTE', 'JUGANDO', 'COMPLETADO'].forEach((st) => {
+            const opt = el('option', null, st.charAt(0) + st.slice(1).toLowerCase());
+            opt.value = st;
+            if ((game.estadoKey || game.estado || 'PENDIENTE').toUpperCase() === st) opt.selected = true;
+            estadoSelect.appendChild(opt);
+        });
+        addField('Estado', 'gaming-edit-estado', estadoSelect);
+
+        const progresoInput = el('input');
+        progresoInput.type = 'number';
+        progresoInput.min = '0';
+        progresoInput.max = '100';
+        progresoInput.value = game.progreso ?? '';
+        progresoInput.placeholder = '0 - 100';
+        addField('Progreso (%)', 'gaming-edit-progreso', progresoInput);
+
+        const horasInput = el('input');
+        horasInput.type = 'number';
+        horasInput.min = '0';
+        horasInput.step = '0.5';
+        horasInput.value = game.horasJugadas ?? '';
+        horasInput.placeholder = '0.0';
+        addField('Horas jugadas', 'gaming-edit-horas', horasInput);
+
+        const califInput = el('input');
+        califInput.type = 'number';
+        califInput.min = '0';
+        califInput.max = '10';
+        califInput.step = '0.5';
+        califInput.value = game.calificacionPersonal ?? '';
+        califInput.placeholder = '0 - 10';
+        addField('Calificación (0-10)', 'gaming-edit-calificacion', califInput);
+
+        const inicioInput = el('input');
+        inicioInput.type = 'date';
+        inicioInput.value = toDateInput(game.fechaInicio);
+        addField('Fecha inicio', 'gaming-edit-inicio', inicioInput);
+
+        const finInput = el('input');
+        finInput.type = 'date';
+        finInput.value = toDateInput(game.fechaFin);
+        addField('Fecha fin', 'gaming-edit-fin', finInput);
+
+        const imagenInput = el('input');
+        imagenInput.type = 'url';
+        imagenInput.value = game.imagenUrl || '';
+        imagenInput.placeholder = 'https://...';
+        addField('URL de imagen', 'gaming-edit-imagen', imagenInput, true);
+
+        body.appendChild(form);
+
+        const footer = el('div', 'modal-footer catalog-detail-modal__footer');
+        const cancelBtn = el('button', 'btn gaming-quick-btn', 'Cancelar');
+        cancelBtn.type = 'button';
+        cancelBtn.setAttribute('data-bs-dismiss', 'modal');
+
+        const saveBtn = el('button', 'btn catalog-detail-modal__close-action', 'Guardar cambios');
+        saveBtn.type = 'button';
+        saveBtn.addEventListener('click', async () => {
+            saveBtn.disabled = true;
+            const payload = {
+                idJuego: game.idJuego,
+                estado: estadoSelect.value,
+                progreso: progresoInput.value !== '' ? Number(progresoInput.value) : null,
+                horasJugadas: horasInput.value !== '' ? Number(horasInput.value) : null,
+                calificacionPersonal: califInput.value !== '' ? Number(califInput.value) : null,
+                fechaInicio: inicioInput.value || null,
+                fechaFin: finInput.value || null,
+                imagenUrl: imagenInput.value.trim() || null
+            };
+            const res = await fetch(`/api/gaming-hub/editar/${game.idJuego}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) {
+                saveBtn.disabled = false;
+                showToast('No se pudieron guardar los cambios.', 'error');
+                return;
+            }
+            state.data = await res.json();
+            renderSummary();
+            renderLibrary();
+            await hideAndRemoveModal(modalEl);
+            showToast('Juego actualizado correctamente.', 'success');
+            const updated = (state.data.biblioteca || []).find((g) => g.idJuego === game.idJuego);
+            if (updated) openDetailModal(updated);
+        });
+
+        footer.appendChild(cancelBtn);
+        footer.appendChild(saveBtn);
 
         content.appendChild(header);
         content.appendChild(body);
@@ -769,11 +950,21 @@
         body.appendChild(layout);
 
         const footer = el('div', 'modal-footer catalog-detail-modal__footer');
-        const deleteBtn = el('button', 'btn gaming-danger-btn me-auto');
+        const footerActions = el('div', 'gaming-modal__footer-actions');
+
+        const editBtn = el('button', 'btn gaming-quick-btn');
+        editBtn.type = 'button';
+        editBtn.innerHTML = '<i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Editar';
+        editBtn.addEventListener('click', () => openEditModal(game));
+        footerActions.appendChild(editBtn);
+
+        const deleteBtn = el('button', 'btn gaming-danger-btn');
         deleteBtn.type = 'button';
         deleteBtn.innerHTML = '<i class="bi bi-trash3 me-1" aria-hidden="true"></i>Eliminar';
         deleteBtn.addEventListener('click', () => openConfirmDeleteModal(game));
-        footer.appendChild(deleteBtn);
+        footerActions.appendChild(deleteBtn);
+
+        footer.appendChild(footerActions);
 
         const doneBtn = el('button', 'btn catalog-detail-modal__close-action');
         doneBtn.type = 'button';

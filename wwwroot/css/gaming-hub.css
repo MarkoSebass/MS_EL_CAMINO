@@ -1048,3 +1048,118 @@
 .gaming-quick-btn:hover {
     background: rgba(242, 177, 52, .22);
 }
+
+.gaming-modal__footer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-right: auto;
+}
+
+.gaming-danger-btn {
+    padding: 8px 14px;
+    border: 1px solid rgba(239, 68, 68, .4);
+    border-radius: 10px;
+    background: rgba(239, 68, 68, .14);
+    color: #fca5a5;
+    font-family: var(--font-data);
+    font-size: 11px;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease;
+}
+
+.gaming-danger-btn:hover {
+    background: rgba(239, 68, 68, .26);
+    border-color: rgba(239, 68, 68, .65);
+    color: #fecaca;
+}
+
+.gaming-confirm-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px;
+    border-radius: 12px;
+    background: rgba(242, 177, 52, .08);
+    border: 1px solid rgba(242, 177, 52, .24);
+}
+
+.gaming-confirm-box--danger {
+    background: rgba(239, 68, 68, .08);
+    border-color: rgba(239, 68, 68, .28);
+}
+
+.gaming-confirm-box__icon {
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: rgba(242, 177, 52, .16);
+    color: #f2b134;
+    font-size: 18px;
+}
+
+.gaming-confirm-box--danger .gaming-confirm-box__icon {
+    background: rgba(239, 68, 68, .18);
+    color: #f87171;
+}
+
+.gaming-confirm-box__text {
+    font-size: 14px;
+    line-height: 1.5;
+    color: rgba(237, 234, 227, .9);
+}
+
+.gaming-confirm-box__text strong {
+    color: #fff;
+}
+
+.gaming-edit-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+}
+
+.gaming-edit-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.gaming-edit-field--full {
+    grid-column: 1 / -1;
+}
+
+.gaming-edit-field label {
+    font-family: var(--font-data);
+    font-size: 11px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: rgba(237, 234, 227, .65);
+}
+
+.gaming-edit-field input,
+.gaming-edit-field select {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    background: rgba(15, 18, 25, .85);
+    color: #edeae3;
+    font-size: 14px;
+}
+
+.gaming-edit-field input:focus,
+.gaming-edit-field select:focus {
+    outline: none;
+    border-color: rgba(242, 177, 52, .65);
+    box-shadow: 0 0 0 3px rgba(242, 177, 52, .14);
+}
+
+@media (max-width: 576px) {
+    .gaming-edit-grid {
+        grid-template-columns: 1fr;
+    }
+}
