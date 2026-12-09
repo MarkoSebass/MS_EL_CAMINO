@@ -26,6 +26,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 // 2. INYECCIÓN DE DEPENDENCIAS (Servicios de Aplicación)
 // ============================================================================
 builder.Services.AddScoped<IPasswordHasherService, PasswordHasherService>();
+builder.Services.AddScoped<IGamingHubService, GamingHubService>();
 
 // ============================================================================
 // 3. CONFIGURACIÓN DE AUTENTICACIÓN Y COOKIES
@@ -53,9 +54,24 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             context.Response.Redirect(context.RedirectUri);
             return Task.CompletedTask;
         };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            // Los endpoints de API responden 403 (p. ej. falta el rol ADMIN) en vez de redirigir al login
+            if (context.Request.Path.StartsWithSegments("/api"))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            }
+            context.Response.Redirect(context.RedirectUri);
+            return Task.CompletedTask;
+        };
     });
 
 builder.Services.AddAuthorization();
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+});
 
 // ============================================================================
 // 4. CONTROLADORES MVC Y API
@@ -72,13 +88,36 @@ builder.Services.AddSwaggerGen(options =>
     {
         Title = "EL CAMINO API",
         Version = "v1",
-        Description = "API de Autenticación y Registro Tecnológico - El Camino",
+        Description = "API de EL CAMINO. Inicia sesión en la aplicación para acceder a las rutas protegidas. " +
+            "Las operaciones de escritura requieren el rol ADMIN y el encabezado antifalsificación X-CSRF-TOKEN, " +
+            "que se obtiene en GET /api/gaming-hub/antiforgery. Los recursos se limitan al usuario autenticado.",
         Contact = new OpenApiContact
         {
             Name = "El Camino Team",
             Email = "admin@elcamino.com"
         }
     });
+    options.TagActionsBy(api =>
+    {
+        var controller = api.ActionDescriptor.RouteValues.TryGetValue("controller", out var value)
+            ? value
+            : null;
+        var tag = controller switch
+        {
+            _ when string.Equals(controller, "Auth", StringComparison.OrdinalIgnoreCase) => "LOGIN",
+            _ when controller?.StartsWith("Catalogo", StringComparison.OrdinalIgnoreCase) == true => "CATÁLOGO TECNOLÓGICO",
+            _ when controller?.StartsWith("GamingHub", StringComparison.OrdinalIgnoreCase) == true => "GAMING HUB",
+            _ => controller ?? "API"
+        };
+        return [tag];
+    });
+    var xmlDocumentation = Path.Combine(
+        AppContext.BaseDirectory,
+        $"{typeof(Program).Assembly.GetName().Name}.xml");
+    if (File.Exists(xmlDocumentation))
+    {
+        options.IncludeXmlComments(xmlDocumentation);
+    }
 });
 
 var app = builder.Build();

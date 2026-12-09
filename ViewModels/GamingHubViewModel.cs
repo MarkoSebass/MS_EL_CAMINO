@@ -1,5 +1,33 @@
+using MS_EL_CAMINO.DTOs;
+
 namespace MS_EL_CAMINO.ViewModels;
 
+/// <summary>
+/// Valores válidos de estado y ubicación de un juego.
+/// </summary>
+public static class GamingHubEstados
+{
+    public const string Pendiente = "PENDIENTE";
+    public const string Jugando = "JUGANDO";
+    public const string Completado = "COMPLETADO";
+    public const string Abandonado = "ABANDONADO";
+
+    public const string Coleccion = "COLECCION";
+    public const string Deseado = "DESEADO";
+}
+
+/// <summary>
+/// Modelo de la página Razor del Gaming Hub.
+/// </summary>
+public class GamingHubPageViewModel
+{
+    public GamingHubViewModel Dashboard { get; init; } = new();
+    public IReadOnlyList<GamingHubCategoriaDto> Categorias { get; init; } = [];
+}
+
+/// <summary>
+/// Dashboard completo del Gaming Hub.
+/// </summary>
 public class GamingHubViewModel
 {
     public bool EsAdmin { get; init; }
@@ -12,14 +40,6 @@ public class GamingHubViewModel
     public IReadOnlyList<GamingHubTimelineYearViewModel> Timeline { get; init; } = [];
     public GamingHubStatsViewModel Estadisticas { get; init; } = new();
     public IReadOnlyList<GamingHubGameViewModel> ProximasAventuras { get; init; } = [];
-
-    // Compatibilidad con la vista Razor existente
-    public IReadOnlyList<GamingHubGameViewModel> Juegos => Biblioteca;
-    public int TotalJuegos => Resumen.JuegosTotales;
-    public int TotalCompletados => Resumen.Completados;
-    public int TotalJugando => Resumen.ActualmenteJugando;
-    public int TotalPendientes => Resumen.Pendientes;
-    public GamingHubGameViewModel? JuegoActual => ActualmenteJugando.FirstOrDefault();
 }
 
 public class GamingHubResumenViewModel
@@ -28,21 +48,36 @@ public class GamingHubResumenViewModel
     public int Completados { get; init; }
     public int ActualmenteJugando { get; init; }
     public int Pendientes { get; init; }
+    public int Abandonados { get; init; }
+    public int Deseados { get; init; }
 }
 
+/// <summary>
+/// Juego tal como lo muestra el Gaming Hub.
+/// </summary>
 public class GamingHubGameViewModel
 {
     public int IdJuego { get; init; }
+    public int IdCategoria { get; init; }
+    public string Categoria { get; init; } = string.Empty;
     public string Titulo { get; init; } = string.Empty;
     public string Plataforma { get; init; } = string.Empty;
     public string? Genero { get; init; }
-    public string Estado { get; set; } = "Pendiente";
-    public string EstadoKey { get; set; } = "PENDIENTE";
-    public string EstadoColeccion { get; set; } = "COLECCION";
-    public string? ImagenUrl { get; set; }
+
+    /// <summary>Etiqueta legible del estado (Pendiente, Jugando...).</summary>
+    public string Estado { get; init; } = "Pendiente";
+
+    /// <summary>Clave del estado: PENDIENTE, JUGANDO, COMPLETADO o ABANDONADO.</summary>
+    public string EstadoKey { get; init; } = GamingHubEstados.Pendiente;
+
+    /// <summary>COLECCION o DESEADO.</summary>
+    public string EstadoColeccion { get; init; } = GamingHubEstados.Coleccion;
+
+    public string? ImagenUrl { get; init; }
     public int Progreso { get; init; }
     public decimal HorasJugadas { get; init; }
     public decimal? CalificacionPersonal { get; init; }
+    public DateOnly? FechaCompra { get; init; }
     public DateOnly? FechaInicio { get; init; }
     public DateOnly? FechaFin { get; init; }
 }
@@ -70,45 +105,5 @@ public class GamingHubStatsViewModel
     public decimal PromedioHorasPorJuego { get; init; }
     public int JuegosCompletados { get; init; }
     public int JuegosPendientes { get; init; }
-}
-
-public class GamingHubUpdateGameRequest
-{
-    public int IdJuego { get; set; }
-    public string Estado { get; set; } = "PENDIENTE";
-    public int? Progreso { get; set; }
-    public decimal? HorasJugadas { get; set; }
-    public decimal? CalificacionPersonal { get; set; }
-    public DateOnly? FechaInicio { get; set; }
-    public DateOnly? FechaFin { get; set; }
-    public string? ImagenUrl { get; set; }
-}
-
-public class GamingHubCreateGameRequest
-{
-    public int IdCategoria { get; set; } = 1;
-    public string Titulo { get; set; } = string.Empty;
-    public string Plataforma { get; set; } = string.Empty;
-    public string? Genero { get; set; }
-    public string EstadoColeccion { get; set; } = "COLECCION";
-    public string Estado { get; set; } = "PENDIENTE";
-    public int? Progreso { get; set; }
-    public decimal? HorasJugadas { get; set; }
-    public decimal? CalificacionPersonal { get; set; }
-    public DateOnly? FechaInicio { get; set; }
-    public DateOnly? FechaFin { get; set; }
-    public string? ImagenUrl { get; set; }
-}
-
-public class GamingHubQuickLogRequest
-{
-    public decimal HorasSumar { get; set; }
-    public int ProgresoSumar { get; set; }
-}
-
-public class GamingHubSessionLogRequest
-{
-    public decimal HorasJugadas { get; set; }
-    public int ProgresoSumar { get; set; }
-    public bool MarcarCompletado { get; set; }
+    public string? PrimerCompletado { get; init; }
 }

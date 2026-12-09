@@ -1,470 +1,456 @@
+using System.Data.Common;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using MS_EL_CAMINO.Data;
-using MS_EL_CAMINO.Models;
+using Microsoft.EntityFrameworkCore.Storage;
+using MS_EL_CAMINO.DTOs;
+using MS_EL_CAMINO.Services;
 using MS_EL_CAMINO.ViewModels;
 
 namespace MS_EL_CAMINO.Controllers.Api;
 
+/// <summary>
+/// API del Gaming Hub: biblioteca, estados, sesiones de juego, ruleta y próximas aventuras.
+/// </summary>
+/// <remarks>
+/// Todos los endpoints requieren una sesión iniciada y se limitan a los juegos del usuario autenticado.
+/// Las operaciones de escritura requieren rol ADMIN y el encabezado X-CSRF-TOKEN,
+/// que se obtiene en GET /api/gaming-hub/antiforgery.
+/// </remarks>
 [ApiController]
 [Authorize]
-[Tags("GAMING HUB")]
 [Route("api/gaming-hub")]
 [Produces("application/json")]
-public class GamingHubApiController : ControllerBase
+public sealed class GamingHubApiController : ControllerBase
 {
-    private static readonly HashSet<string> AdminUsernames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "MSORIHUELAC",
-        "CJSANTILLAN"
-    };
+    private const string AdminRole = "ADMIN";
 
-    private readonly ApplicationDbContext _context;
+    private readonly IGamingHubService _gamingHub;
+    private readonly IAntiforgery _antiforgery;
+    private readonly ILogger<GamingHubApiController> _logger;
 
-    public GamingHubApiController(ApplicationDbContext context)
+    public GamingHubApiController(
+        IGamingHubService gamingHub,
+        IAntiforgery antiforgery,
+        ILogger<GamingHubApiController> logger)
     {
-        _context = context;
+        _gamingHub = gamingHub;
+        _antiforgery = antiforgery;
+        _logger = logger;
     }
 
+    // ------------------------------------------------------------------
+    // Consultas
+    // ------------------------------------------------------------------
+
     /// <summary>
-    /// Obtiene el dashboard completo del Gaming Hub (resumen, biblioteca, jugando, completados, Hall of Fame, timeline, estadísticas y deseos).
+    /// Obtiene el dashboard completo: resumen, biblioteca, actividad actual, completados, Hall of Fame,
+    /// timeline, estadísticas y próximas aventuras.
     /// </summary>
+    /// <response code="200">Dashboard calculado para el usuario autenticado.</response>
+    /// <response code="401">No hay una sesión iniciada.</response>
     [HttpGet]
     [ProducesResponseType(typeof(GamingHubViewModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<GamingHubViewModel>> GetDashboard(CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!TryGetViewer(out var viewer))
         {
-            return Forbid();
+            return Unauthorized();
         }
 
-        var juegos = await LoadGamesAsync(userId, cancellationToken);
-        return Ok(BuildViewModel(juegos));
+        return Ok(await _gamingHub.GetDashboardAsync(viewer, cancellationToken));
     }
 
     /// <summary>
-    /// Ruleta Gamer: selecciona aleatoriamente un juego pendiente de la colección para recomendar qué jugar hoy.
+    /// Genera el token antifalsificación para las operaciones de escritura de esta sesión.
     /// </summary>
+    /// <response code="200">Token listo para enviar en el encabezado X-CSRF-TOKEN.</response>
+    /// <response code="401">No hay una sesión iniciada.</response>
+    [HttpGet("antiforgery")]
+    [ProducesResponseType(typeof(GamingHubAntiforgeryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public ActionResult<GamingHubAntiforgeryDto> GetAntiforgeryToken()
+    {
+        var tokens = _antiforgery.GetAndStoreTokens(HttpContext);
+        return Ok(new GamingHubAntiforgeryDto
+        {
+            RequestToken = tokens.RequestToken ?? string.Empty,
+            HeaderName = "X-CSRF-TOKEN"
+        });
+    }
+
+    /// <summary>
+    /// Lista las categorías disponibles para clasificar los juegos.
+    /// </summary>
+    /// <response code="200">Categorías ordenadas por nombre.</response>
+    /// <response code="401">No hay una sesión iniciada.</response>
+    [HttpGet("categorias")]
+    [ProducesResponseType(typeof(IReadOnlyList<GamingHubCategoriaDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<GamingHubCategoriaDto>>> GetCategorias(CancellationToken cancellationToken)
+        => Ok(await _gamingHub.GetCategoriasAsync(cancellationToken));
+
+    /// <summary>
+    /// Lista los juegos del usuario, con filtros opcionales.
+    /// </summary>
+    /// <param name="estado">PENDIENTE, JUGANDO, COMPLETADO o ABANDONADO.</param>
+    /// <param name="estadoColeccion">COLECCION (biblioteca) o DESEADO (próximas aventuras).</param>
+    /// <param name="cancellationToken">Cancelación de la petición.</param>
+    /// <response code="200">Juegos que cumplen los filtros.</response>
+    /// <response code="400">Algún filtro no es válido.</response>
+    /// <response code="401">No hay una sesión iniciada.</response>
+    [HttpGet("juegos")]
+    [ProducesResponseType(typeof(IReadOnlyList<GamingHubGameViewModel>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<GamingHubGameViewModel>>> GetJuegos(
+        [FromQuery] string? estado,
+        [FromQuery] string? estadoColeccion,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetViewer(out var viewer))
+        {
+            return Unauthorized();
+        }
+
+        var estadoFiltro = estado?.Trim().ToUpperInvariant();
+        if (estadoFiltro is not null and not (GamingHubEstados.Pendiente or GamingHubEstados.Jugando
+            or GamingHubEstados.Completado or GamingHubEstados.Abandonado))
+        {
+            return BadRequest(Error("estado debe ser PENDIENTE, JUGANDO, COMPLETADO o ABANDONADO."));
+        }
+
+        var coleccionFiltro = estadoColeccion?.Trim().ToUpperInvariant();
+        if (coleccionFiltro is not null and not (GamingHubEstados.Coleccion or GamingHubEstados.Deseado))
+        {
+            return BadRequest(Error("estadoColeccion debe ser COLECCION o DESEADO."));
+        }
+
+        return Ok(await _gamingHub.GetJuegosAsync(viewer.UserId, estadoFiltro, coleccionFiltro, cancellationToken));
+    }
+
+    /// <summary>
+    /// Obtiene la ficha de un juego propio.
+    /// </summary>
+    /// <param name="id">Identificador del juego.</param>
+    /// <param name="cancellationToken">Cancelación de la petición.</param>
+    /// <response code="200">Juego encontrado.</response>
+    /// <response code="401">No hay una sesión iniciada.</response>
+    /// <response code="404">El juego no existe o no pertenece al usuario.</response>
+    [HttpGet("juegos/{id:int}")]
+    [ProducesResponseType(typeof(GamingHubGameViewModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<GamingHubGameViewModel>> GetJuego(int id, CancellationToken cancellationToken)
+    {
+        if (!TryGetViewer(out var viewer))
+        {
+            return Unauthorized();
+        }
+
+        var juego = await _gamingHub.GetJuegoAsync(viewer.UserId, id, cancellationToken);
+        return juego is null ? NotFound(Error("No se encontró el juego en tu Gaming Hub.")) : Ok(juego);
+    }
+
+    /// <summary>
+    /// Ruleta Gamer: elige al azar un juego PENDIENTE de la biblioteca.
+    /// </summary>
+    /// <response code="200">Juego recomendado para hoy.</response>
+    /// <response code="401">No hay una sesión iniciada.</response>
+    /// <response code="404">No hay juegos pendientes en la biblioteca.</response>
     [HttpGet("ruleta")]
     [ProducesResponseType(typeof(GamingHubGameViewModel), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<GamingHubGameViewModel>> RuletaPendiente(CancellationToken cancellationToken)
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<GamingHubGameViewModel>> GetRuleta(CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!TryGetViewer(out var viewer))
         {
-            return Forbid();
+            return Unauthorized();
         }
 
-        var juegos = await LoadGamesAsync(userId, cancellationToken);
-        var pendientes = juegos
-            .Where(g => g.EstadoColeccion == "COLECCION" && g.EstadoKey == "PENDIENTE")
-            .ToList();
-
-        if (pendientes.Count == 0)
-        {
-            return NotFound(new { message = "No tienes juegos pendientes en tu colección." });
-        }
-
-        var elegido = pendientes[Random.Shared.Next(pendientes.Count)];
-        return Ok(elegido);
+        var elegido = await _gamingHub.GetJuegoAleatorioPendienteAsync(viewer.UserId, cancellationToken);
+        return elegido is null ? NotFound(Error("No tienes juegos pendientes en tu biblioteca.")) : Ok(elegido);
     }
 
+    // ------------------------------------------------------------------
+    // Escritura (solo ADMIN + X-CSRF-TOKEN)
+    // ------------------------------------------------------------------
+
     /// <summary>
-    /// Registra un nuevo videojuego en la historia gamer del usuario (solo Admin: MSORIHUELAC, CJSANTILLAN).
+    /// Registra un juego en la biblioteca (COLECCION) o en las próximas aventuras (DESEADO). Solo ADMIN.
     /// </summary>
-    [HttpPost("registrar")]
-    [ProducesResponseType(typeof(GamingHubViewModel), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    /// <param name="request">Datos del juego.</param>
+    /// <param name="csrfToken">Token obtenido en GET /api/gaming-hub/antiforgery.</param>
+    /// <param name="cancellationToken">Cancelación de la petición.</param>
+    /// <response code="200">El juego ya estaba registrado en esa plataforma; no se creó un duplicado.</response>
+    /// <response code="201">Juego registrado.</response>
+    /// <response code="400">Datos inválidos, categoría inexistente o token antifalsificación ausente.</response>
+    /// <response code="401">No hay una sesión iniciada.</response>
+    /// <response code="403">El usuario no tiene rol ADMIN.</response>
+    [HttpPost("juegos")]
+    [Authorize(Roles = AdminRole)]
+    [ValidateAntiForgeryToken]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(GamingHubMutationResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(GamingHubMutationResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<GamingHubViewModel>> Registrar(
-        [FromBody] GamingHubCreateGameRequest request,
+    public Task<ActionResult<GamingHubMutationResponseDto>> CrearJuego(
+        [FromBody] GamingHubJuegoGuardarDto request,
+        [FromHeader(Name = "X-CSRF-TOKEN")] string? csrfToken,
         CancellationToken cancellationToken)
-    {
-        if (!IsAdmin())
-        {
-            return Forbid();
-        }
-
-        if (!TryGetUserId(out var userId))
-        {
-            return Forbid();
-        }
-
-        if (string.IsNullOrWhiteSpace(request.Titulo) || string.IsNullOrWhiteSpace(request.Plataforma))
-        {
-            return BadRequest(new { message = "El título y la plataforma son obligatorios." });
-        }
-
-        var (estadoKey, _) = NormalizeStatus(request.Estado);
-        var nuevoJuego = new Juego
-        {
-            IdUsuario = userId,
-            IdCategoria = request.IdCategoria > 0 ? request.IdCategoria : 1,
-            Titulo = request.Titulo.Trim(),
-            Plataforma = request.Plataforma.Trim(),
-            Genero = string.IsNullOrWhiteSpace(request.Genero) ? null : request.Genero.Trim(),
-            EstadoColeccion = NormalizeCollectionStatus(request.EstadoColeccion),
-            Estado = estadoKey,
-            Progreso = request.Progreso.HasValue ? Math.Clamp(request.Progreso.Value, 0, 100) : 0,
-            HorasJugadas = request.HorasJugadas.HasValue ? Math.Max(0m, request.HorasJugadas.Value) : 0m,
-            CalificacionPersonal = request.CalificacionPersonal.HasValue
-                ? Math.Clamp(request.CalificacionPersonal.Value, 0m, 10m)
-                : null,
-            FechaInicio = request.FechaInicio,
-            FechaFin = request.FechaFin,
-            ImagenUrl = SafeImageUrl(request.ImagenUrl)
-        };
-
-        _context.Juegos.Add(nuevoJuego);
-        await _context.SaveChangesAsync(cancellationToken);
-
-        var juegos = await LoadGamesAsync(userId, cancellationToken);
-        return CreatedAtAction(nameof(GetDashboard), BuildViewModel(juegos));
-    }
+        => RunMutationAsync(
+            userId => _gamingHub.CrearAsync(userId, request, cancellationToken),
+            "No se pudo registrar el juego",
+            cancellationToken);
 
     /// <summary>
-    /// Edita los datos de progreso, estado, horas, calificación, fechas o portada de un juego (solo Admin).
+    /// Edita la ficha completa de un juego: datos, estado, avance, horas, calificación, fechas y portada. Solo ADMIN.
     /// </summary>
-    [HttpPut("editar/{id:int}")]
-    [ProducesResponseType(typeof(GamingHubViewModel), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    /// <param name="id">Identificador del juego.</param>
+    /// <param name="request">Ficha completa del juego.</param>
+    /// <param name="csrfToken">Token obtenido en GET /api/gaming-hub/antiforgery.</param>
+    /// <param name="cancellationToken">Cancelación de la petición.</param>
+    /// <response code="200">Juego actualizado.</response>
+    /// <response code="400">Datos inválidos, fechas incoherentes o título duplicado.</response>
+    /// <response code="401">No hay una sesión iniciada.</response>
+    /// <response code="403">El usuario no tiene rol ADMIN.</response>
+    /// <response code="404">El juego no existe o no pertenece al usuario.</response>
+    [HttpPut("juegos/{id:int}")]
+    [Authorize(Roles = AdminRole)]
+    [ValidateAntiForgeryToken]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(GamingHubMutationResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<GamingHubViewModel>> Editar(
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status404NotFound)]
+    public Task<ActionResult<GamingHubMutationResponseDto>> ActualizarJuego(
         int id,
-        [FromBody] GamingHubUpdateGameRequest request,
+        [FromBody] GamingHubJuegoGuardarDto request,
+        [FromHeader(Name = "X-CSRF-TOKEN")] string? csrfToken,
+        CancellationToken cancellationToken)
+        => RunMutationAsync(
+            userId => _gamingHub.ActualizarAsync(userId, id, request, cancellationToken),
+            "No se pudo actualizar el juego",
+            cancellationToken);
+
+    /// <summary>
+    /// Cambia el estado de un juego. COMPLETADO fija el progreso en 100 % y la fecha de fin; JUGANDO registra la fecha de inicio. Solo ADMIN.
+    /// </summary>
+    /// <param name="id">Identificador del juego.</param>
+    /// <param name="request">Nuevo estado.</param>
+    /// <param name="csrfToken">Token obtenido en GET /api/gaming-hub/antiforgery.</param>
+    /// <param name="cancellationToken">Cancelación de la petición.</param>
+    /// <response code="200">Estado actualizado.</response>
+    /// <response code="400">Estado inválido o el juego está en próximas aventuras.</response>
+    /// <response code="401">No hay una sesión iniciada.</response>
+    /// <response code="403">El usuario no tiene rol ADMIN.</response>
+    /// <response code="404">El juego no existe o no pertenece al usuario.</response>
+    [HttpPatch("juegos/{id:int}/estado")]
+    [Authorize(Roles = AdminRole)]
+    [ValidateAntiForgeryToken]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(GamingHubMutationResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status404NotFound)]
+    public Task<ActionResult<GamingHubMutationResponseDto>> CambiarEstado(
+        int id,
+        [FromBody] GamingHubCambiarEstadoDto request,
+        [FromHeader(Name = "X-CSRF-TOKEN")] string? csrfToken,
+        CancellationToken cancellationToken)
+        => RunMutationAsync(
+            userId => _gamingHub.CambiarEstadoAsync(userId, id, request.Estado, cancellationToken),
+            "No se pudo cambiar el estado",
+            cancellationToken);
+
+    /// <summary>
+    /// Mueve un juego de las próximas aventuras (DESEADO) a la biblioteca como PENDIENTE y registra hoy como fecha de compra. Solo ADMIN.
+    /// </summary>
+    /// <param name="id">Identificador del juego.</param>
+    /// <param name="csrfToken">Token obtenido en GET /api/gaming-hub/antiforgery.</param>
+    /// <param name="cancellationToken">Cancelación de la petición.</param>
+    /// <response code="200">Juego movido a la biblioteca.</response>
+    /// <response code="401">No hay una sesión iniciada.</response>
+    /// <response code="403">El usuario no tiene rol ADMIN.</response>
+    /// <response code="404">El juego no existe o no pertenece al usuario.</response>
+    [HttpPost("juegos/{id:int}/adquirido")]
+    [Authorize(Roles = AdminRole)]
+    [ValidateAntiForgeryToken]
+    [ProducesResponseType(typeof(GamingHubMutationResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status404NotFound)]
+    public Task<ActionResult<GamingHubMutationResponseDto>> MarcarAdquirido(
+        int id,
+        [FromHeader(Name = "X-CSRF-TOKEN")] string? csrfToken,
+        CancellationToken cancellationToken)
+        => RunMutationAsync(
+            userId => _gamingHub.MarcarAdquiridoAsync(userId, id, cancellationToken),
+            "No se pudo mover el juego a la biblioteca",
+            cancellationToken);
+
+    /// <summary>
+    /// Guarda una sesión de juego en vivo: suma horas y avance. Un juego pendiente o abandonado pasa a JUGANDO; al 100 % queda COMPLETADO. Solo ADMIN.
+    /// </summary>
+    /// <param name="id">Identificador del juego.</param>
+    /// <param name="request">Horas jugadas, avance y si se completó.</param>
+    /// <param name="csrfToken">Token obtenido en GET /api/gaming-hub/antiforgery.</param>
+    /// <param name="cancellationToken">Cancelación de la petición.</param>
+    /// <response code="200">Sesión registrada.</response>
+    /// <response code="400">Datos inválidos o el juego está en próximas aventuras.</response>
+    /// <response code="401">No hay una sesión iniciada.</response>
+    /// <response code="403">El usuario no tiene rol ADMIN.</response>
+    /// <response code="404">El juego no existe o no pertenece al usuario.</response>
+    [HttpPost("juegos/{id:int}/sesiones")]
+    [Authorize(Roles = AdminRole)]
+    [ValidateAntiForgeryToken]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(GamingHubMutationResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status404NotFound)]
+    public Task<ActionResult<GamingHubMutationResponseDto>> RegistrarSesion(
+        int id,
+        [FromBody] GamingHubSesionDto request,
+        [FromHeader(Name = "X-CSRF-TOKEN")] string? csrfToken,
+        CancellationToken cancellationToken)
+        => RunMutationAsync(
+            userId => _gamingHub.RegistrarSesionAsync(userId, id, request, cancellationToken),
+            "No se pudo guardar la sesión",
+            cancellationToken);
+
+    /// <summary>
+    /// Registro rápido: suma horas o porcentaje de avance a un juego de la biblioteca. Solo ADMIN.
+    /// </summary>
+    /// <param name="id">Identificador del juego.</param>
+    /// <param name="request">Horas y avance a sumar.</param>
+    /// <param name="csrfToken">Token obtenido en GET /api/gaming-hub/antiforgery.</param>
+    /// <param name="cancellationToken">Cancelación de la petición.</param>
+    /// <response code="200">Avance registrado.</response>
+    /// <response code="400">No se indicó nada que sumar o el juego está en próximas aventuras.</response>
+    /// <response code="401">No hay una sesión iniciada.</response>
+    /// <response code="403">El usuario no tiene rol ADMIN.</response>
+    /// <response code="404">El juego no existe o no pertenece al usuario.</response>
+    [HttpPatch("juegos/{id:int}/quick-log")]
+    [Authorize(Roles = AdminRole)]
+    [ValidateAntiForgeryToken]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(GamingHubMutationResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status404NotFound)]
+    public Task<ActionResult<GamingHubMutationResponseDto>> QuickLog(
+        int id,
+        [FromBody] GamingHubQuickLogDto request,
+        [FromHeader(Name = "X-CSRF-TOKEN")] string? csrfToken,
+        CancellationToken cancellationToken)
+        => RunMutationAsync(
+            userId => _gamingHub.QuickLogAsync(userId, id, request, cancellationToken),
+            "No se pudo registrar el avance",
+            cancellationToken);
+
+    /// <summary>
+    /// Elimina definitivamente un juego del Gaming Hub. Solo ADMIN.
+    /// </summary>
+    /// <param name="id">Identificador del juego.</param>
+    /// <param name="csrfToken">Token obtenido en GET /api/gaming-hub/antiforgery.</param>
+    /// <param name="cancellationToken">Cancelación de la petición.</param>
+    /// <response code="200">Juego eliminado.</response>
+    /// <response code="401">No hay una sesión iniciada.</response>
+    /// <response code="403">El usuario no tiene rol ADMIN.</response>
+    /// <response code="404">El juego no existe o no pertenece al usuario.</response>
+    [HttpDelete("juegos/{id:int}")]
+    [Authorize(Roles = AdminRole)]
+    [ValidateAntiForgeryToken]
+    [ProducesResponseType(typeof(GamingHubMutationResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status404NotFound)]
+    public Task<ActionResult<GamingHubMutationResponseDto>> EliminarJuego(
+        int id,
+        [FromHeader(Name = "X-CSRF-TOKEN")] string? csrfToken,
+        CancellationToken cancellationToken)
+        => RunMutationAsync(
+            userId => _gamingHub.EliminarAsync(userId, id, cancellationToken),
+            "No se pudo eliminar el juego",
+            cancellationToken);
+
+    // ------------------------------------------------------------------
+    // Utilidades
+    // ------------------------------------------------------------------
+
+    private async Task<ActionResult<GamingHubMutationResponseDto>> RunMutationAsync(
+        Func<int, Task<GamingHubOperacion>> operation,
+        string errorTitle,
         CancellationToken cancellationToken)
     {
-        if (!IsAdmin())
+        if (!TryGetViewer(out var viewer))
         {
-            return Forbid();
+            return Unauthorized();
         }
 
-        if (!TryGetUserId(out var userId))
+        GamingHubOperacion resultado;
+        try
         {
-            return Forbid();
+            resultado = await operation(viewer.UserId);
+        }
+        catch (Exception exception) when (exception is DbUpdateException or DbException or RetryLimitExceededException)
+        {
+            _logger.LogError(exception, "Gaming Hub: {Operacion} falló para el usuario {UserId}.", errorTitle, viewer.UserId);
+            return Problem(
+                statusCode: StatusCodes.Status500InternalServerError,
+                title: errorTitle,
+                detail: "La base de datos no pudo guardar los cambios. Inténtalo nuevamente.");
         }
 
-        var juego = await _context.Juegos
-            .FirstOrDefaultAsync(j => j.IdJuego == id && j.IdUsuario == userId, cancellationToken);
-
-        if (juego is null)
+        switch (resultado.Resultado)
         {
-            return NotFound(new { message = "Juego no encontrado." });
+            case GamingHubResultado.NoEncontrado:
+                return NotFound(Error(resultado.Mensaje));
+            case GamingHubResultado.Invalido:
+                return BadRequest(Error(resultado.Mensaje));
         }
 
-        var (estadoKey, _) = NormalizeStatus(request.Estado);
-        juego.Estado = estadoKey;
-        juego.Progreso = request.Progreso.HasValue ? Math.Clamp(request.Progreso.Value, 0, 100) : null;
-        juego.HorasJugadas = request.HorasJugadas.HasValue ? Math.Max(0m, request.HorasJugadas.Value) : null;
-        juego.CalificacionPersonal = request.CalificacionPersonal.HasValue
-            ? Math.Clamp(request.CalificacionPersonal.Value, 0m, 10m)
+        var dashboard = await _gamingHub.GetDashboardAsync(viewer, cancellationToken);
+        var juego = resultado.IdJuego is int idJuego
+            ? dashboard.Biblioteca.Concat(dashboard.ProximasAventuras).FirstOrDefault(g => g.IdJuego == idJuego)
             : null;
-        juego.FechaInicio = request.FechaInicio;
-        juego.FechaFin = request.FechaFin;
-        juego.ImagenUrl = SafeImageUrl(request.ImagenUrl);
 
-        await _context.SaveChangesAsync(cancellationToken);
-
-        var juegos = await LoadGamesAsync(userId, cancellationToken);
-        return Ok(BuildViewModel(juegos));
-    }
-
-    /// <summary>
-    /// Modo Sesión en Vivo: registra el tiempo y avance de una sesión de juego, activando el estado JUGANDO si estaba pendiente (solo Admin).
-    /// </summary>
-    [HttpPost("sesion/{id:int}")]
-    [ProducesResponseType(typeof(GamingHubViewModel), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<GamingHubViewModel>> RegistrarSesion(
-        int id,
-        [FromBody] GamingHubSessionLogRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!IsAdmin())
+        var body = new GamingHubMutationResponseDto
         {
-            return Forbid();
-        }
-
-        if (!TryGetUserId(out var userId))
-        {
-            return Forbid();
-        }
-
-        if (request.HorasJugadas < 0m)
-        {
-            return BadRequest(new { message = "Las horas jugadas no pueden ser negativas." });
-        }
-
-        var juego = await _context.Juegos
-            .FirstOrDefaultAsync(j => j.IdJuego == id && j.IdUsuario == userId, cancellationToken);
-
-        if (juego is null)
-        {
-            return NotFound(new { message = "Juego no encontrado." });
-        }
-
-        if (string.Equals(juego.Estado, "PENDIENTE", StringComparison.OrdinalIgnoreCase))
-        {
-            juego.Estado = "JUGANDO";
-            juego.FechaInicio ??= DateOnly.FromDateTime(DateTime.Today);
-        }
-
-        juego.HorasJugadas = Math.Max(0m, (juego.HorasJugadas ?? 0m) + request.HorasJugadas);
-        juego.Progreso = Math.Clamp((juego.Progreso ?? 0) + request.ProgresoSumar, 0, 100);
-
-        if (request.MarcarCompletado || juego.Progreso == 100)
-        {
-            juego.Estado = "COMPLETADO";
-            juego.Progreso = 100;
-            juego.FechaFin ??= DateOnly.FromDateTime(DateTime.Today);
-        }
-
-        await _context.SaveChangesAsync(cancellationToken);
-
-        var juegos = await LoadGamesAsync(userId, cancellationToken);
-        return Ok(BuildViewModel(juegos));
-    }
-
-    /// <summary>
-    /// Quick-Log: suma rápidamente horas jugadas o porcentaje de progreso a un juego activo (solo Admin).
-    /// </summary>
-    [HttpPatch("quick-log/{id:int}")]
-    [ProducesResponseType(typeof(GamingHubViewModel), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<GamingHubViewModel>> QuickLog(
-        int id,
-        [FromBody] GamingHubQuickLogRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!IsAdmin())
-        {
-            return Forbid();
-        }
-
-        if (!TryGetUserId(out var userId))
-        {
-            return Forbid();
-        }
-
-        var juego = await _context.Juegos
-            .FirstOrDefaultAsync(j => j.IdJuego == id && j.IdUsuario == userId, cancellationToken);
-
-        if (juego is null)
-        {
-            return NotFound(new { message = "Juego no encontrado." });
-        }
-
-        juego.HorasJugadas = Math.Max(0m, (juego.HorasJugadas ?? 0m) + request.HorasSumar);
-        juego.Progreso = Math.Clamp((juego.Progreso ?? 0) + request.ProgresoSumar, 0, 100);
-
-        if (juego.Progreso == 100 && !string.Equals(juego.Estado, "COMPLETADO", StringComparison.OrdinalIgnoreCase))
-        {
-            juego.Estado = "COMPLETADO";
-            juego.FechaFin ??= DateOnly.FromDateTime(DateTime.Today);
-        }
-
-        await _context.SaveChangesAsync(cancellationToken);
-
-        var juegos = await LoadGamesAsync(userId, cancellationToken);
-        return Ok(BuildViewModel(juegos));
-    }
-
-    /// <summary>
-    /// Elimina un juego del Gaming Hub (solo Admin).
-    /// </summary>
-    [HttpDelete("eliminar/{id:int}")]
-    [ProducesResponseType(typeof(GamingHubViewModel), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<GamingHubViewModel>> Eliminar(int id, CancellationToken cancellationToken)
-    {
-        if (!IsAdmin())
-        {
-            return Forbid();
-        }
-
-        if (!TryGetUserId(out var userId))
-        {
-            return Forbid();
-        }
-
-        var juego = await _context.Juegos
-            .FirstOrDefaultAsync(j => j.IdJuego == id && j.IdUsuario == userId, cancellationToken);
-
-        if (juego is null)
-        {
-            return NotFound(new { message = "Juego no encontrado." });
-        }
-
-        _context.Juegos.Remove(juego);
-        await _context.SaveChangesAsync(cancellationToken);
-
-        var juegos = await LoadGamesAsync(userId, cancellationToken);
-        return Ok(BuildViewModel(juegos));
-    }
-
-    private async Task<List<GamingHubGameViewModel>> LoadGamesAsync(int userId, CancellationToken cancellationToken)
-    {
-        var rawGames = await _context.Juegos
-            .AsNoTracking()
-            .Where(j => j.IdUsuario == userId)
-            .OrderByDescending(j => j.FechaInicio ?? j.FechaFin ?? j.FechaCompra)
-            .ThenBy(j => j.Titulo)
-            .Select(j => new GamingHubGameViewModel
-            {
-                IdJuego = j.IdJuego,
-                Titulo = j.Titulo,
-                Plataforma = j.Plataforma,
-                Genero = j.Genero,
-                Estado = j.Estado ?? "PENDIENTE",
-                EstadoColeccion = NormalizeCollectionStatus(j.EstadoColeccion),
-                ImagenUrl = j.ImagenUrl,
-                Progreso = Math.Clamp(j.Progreso ?? 0, 0, 100),
-                HorasJugadas = j.HorasJugadas ?? 0m,
-                CalificacionPersonal = j.CalificacionPersonal,
-                FechaInicio = j.FechaInicio,
-                FechaFin = j.FechaFin
-            })
-            .ToListAsync(cancellationToken);
-
-        foreach (var game in rawGames)
-        {
-            (game.EstadoKey, game.Estado) = NormalizeStatus(game.Estado);
-            game.ImagenUrl = SafeImageUrl(game.ImagenUrl);
-        }
-
-        return rawGames;
-    }
-
-    private GamingHubViewModel BuildViewModel(List<GamingHubGameViewModel> rawGames)
-    {
-        var biblioteca = rawGames.Where(g => g.EstadoColeccion == "COLECCION").ToList();
-        var actualmenteJugando = biblioteca
-            .Where(g => g.EstadoKey == "JUGANDO")
-            .OrderByDescending(g => g.FechaInicio)
-            .ThenByDescending(g => g.Progreso)
-            .ToList();
-        var completados = biblioteca
-            .Where(g => g.EstadoKey == "COMPLETADO")
-            .OrderByDescending(g => g.FechaFin ?? g.FechaInicio)
-            .ThenByDescending(g => g.CalificacionPersonal ?? 0m)
-            .ToList();
-        var hallOfFame = biblioteca
-            .Where(g => g.CalificacionPersonal.HasValue)
-            .OrderByDescending(g => g.CalificacionPersonal)
-            .ThenByDescending(g => g.HorasJugadas)
-            .Take(5)
-            .Select((g, index) => new GamingHubHallOfFameItemViewModel
-            {
-                Posicion = index + 1,
-                Medalla = index switch { 0 => "🥇", 1 => "🥈", 2 => "🥉", _ => "🏅" },
-                Juego = g
-            })
-            .ToList();
-        var timeline = biblioteca
-            .Where(g => g.FechaInicio.HasValue || g.FechaFin.HasValue)
-            .GroupBy(g => (g.FechaFin ?? g.FechaInicio)!.Value.Year)
-            .OrderByDescending(group => group.Key)
-            .Select(group => new GamingHubTimelineYearViewModel
-            {
-                Anio = group.Key,
-                Juegos = group.OrderByDescending(g => g.FechaFin ?? g.FechaInicio).ToList()
-            })
-            .ToList();
-        var proximasAventuras = rawGames
-            .Where(g => g.EstadoColeccion == "DESEADO")
-            .OrderBy(g => g.Titulo)
-            .ToList();
-
-        var horasTotales = biblioteca.Sum(g => g.HorasJugadas);
-        var juegoMasLargo = biblioteca.OrderByDescending(g => g.HorasJugadas).FirstOrDefault();
-
-        var resumen = new GamingHubResumenViewModel
-        {
-            JuegosTotales = biblioteca.Count,
-            Completados = completados.Count,
-            ActualmenteJugando = actualmenteJugando.Count,
-            Pendientes = biblioteca.Count(g => g.EstadoKey == "PENDIENTE")
+            Success = true,
+            AlreadyRegistered = resultado.Resultado == GamingHubResultado.YaExiste,
+            Message = resultado.Mensaje,
+            Juego = juego,
+            Dashboard = dashboard
         };
 
-        var estadisticas = new GamingHubStatsViewModel
-        {
-            GeneroFavorito = biblioteca
-                .Where(g => !string.IsNullOrWhiteSpace(g.Genero))
-                .GroupBy(g => g.Genero!.Trim())
-                .OrderByDescending(group => group.Count())
-                .ThenByDescending(group => group.Sum(x => x.HorasJugadas))
-                .Select(group => group.Key)
-                .FirstOrDefault() ?? "Sin datos",
-            PlataformaFavorita = biblioteca
-                .Where(g => !string.IsNullOrWhiteSpace(g.Plataforma))
-                .GroupBy(g => g.Plataforma.Trim())
-                .OrderByDescending(group => group.Count())
-                .ThenByDescending(group => group.Sum(x => x.HorasJugadas))
-                .Select(group => group.Key)
-                .FirstOrDefault() ?? "Sin datos",
-            JuegoMasLargo = juegoMasLargo?.Titulo ?? "Sin datos",
-            JuegoMasLargoHoras = juegoMasLargo?.HorasJugadas ?? 0m,
-            HorasTotalesJugadas = horasTotales,
-            PromedioHorasPorJuego = biblioteca.Count > 0 ? Math.Round(horasTotales / biblioteca.Count, 1) : 0m,
-            JuegosCompletados = completados.Count,
-            JuegosPendientes = resumen.Pendientes
-        };
-
-        return new GamingHubViewModel
-        {
-            EsAdmin = IsAdmin(),
-            UsuarioActual = GetCurrentUsername(),
-            Resumen = resumen,
-            Biblioteca = biblioteca,
-            ActualmenteJugando = actualmenteJugando,
-            Completados = completados,
-            HallOfFame = hallOfFame,
-            Timeline = timeline,
-            Estadisticas = estadisticas,
-            ProximasAventuras = proximasAventuras
-        };
+        return resultado.Resultado == GamingHubResultado.Creado
+            ? CreatedAtAction(nameof(GetJuego), new { id = resultado.IdJuego }, body)
+            : Ok(body);
     }
 
-    private bool TryGetUserId(out int userId)
-        => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
-
-    private string GetCurrentUsername()
-        => User.Identity?.Name ?? User.FindFirstValue(ClaimTypes.Name) ?? string.Empty;
-
-    private bool IsAdmin()
-        => AdminUsernames.Contains(GetCurrentUsername());
-
-    private static string NormalizeCollectionStatus(string? status)
-        => string.Equals(status?.Trim(), "DESEADO", StringComparison.OrdinalIgnoreCase) ? "DESEADO" : "COLECCION";
-
-    private static (string Key, string Label) NormalizeStatus(string? status)
+    private bool TryGetViewer(out GamingHubViewer viewer)
     {
-        var normalized = (status ?? string.Empty).Trim().ToUpperInvariant();
-        return normalized switch
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
         {
-            "JUGANDO" or "EN CURSO" or "ACTUALMENTE JUGANDO" => ("JUGANDO", "Jugando"),
-            "COMPLETADO" or "COMPLETADA" or "TERMINADO" or "TERMINADA" or "FINALIZADO" or "FINALIZADA"
-                => ("COMPLETADO", "Completado"),
-            "ABANDONADO" or "ABANDONADA" or "PAUSADO" or "PAUSADA"
-                => ("ABANDONADO", "Abandonado"),
-            _ => ("PENDIENTE", "Pendiente")
-        };
-    }
-
-    private static string? SafeImageUrl(string? imageUrl)
-    {
-        if (!Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            return null;
+            viewer = null!;
+            return false;
         }
 
-        return uri.ToString();
+        viewer = new GamingHubViewer(userId, User.Identity?.Name ?? string.Empty, User.IsInRole(AdminRole));
+        return true;
     }
+
+    private static GamingHubErrorDto Error(string message) => new() { Success = false, Message = message };
 }
