@@ -32,12 +32,10 @@ public interface IGamingHubService
     Task<IReadOnlyList<GamingHubGameViewModel>> GetJuegosAsync(int userId, string? estado, string? estadoColeccion, CancellationToken cancellationToken);
     Task<GamingHubGameViewModel?> GetJuegoAsync(int userId, int idJuego, CancellationToken cancellationToken);
     Task<GamingHubGameViewModel?> GetJuegoAleatorioPendienteAsync(int userId, CancellationToken cancellationToken);
-    Task<IReadOnlyList<GamingHubCategoriaDto>> GetCategoriasAsync(CancellationToken cancellationToken);
 
-    Task<GamingHubOperacion> ActualizarAsync(int userId, int idJuego, GamingHubJuegoGuardarDto request, CancellationToken cancellationToken);
+    Task<GamingHubOperacion> ActualizarPartidaAsync(int userId, int idJuego, GamingHubPartidaDto request, CancellationToken cancellationToken);
     Task<GamingHubOperacion> CambiarEstadoAsync(int userId, int idJuego, string estado, CancellationToken cancellationToken);
     Task<GamingHubOperacion> MarcarAdquiridoAsync(int userId, int idJuego, CancellationToken cancellationToken);
     Task<GamingHubOperacion> RegistrarSesionAsync(int userId, int idJuego, GamingHubSesionDto request, CancellationToken cancellationToken);
     Task<GamingHubOperacion> QuickLogAsync(int userId, int idJuego, GamingHubQuickLogDto request, CancellationToken cancellationToken);
-    Task<GamingHubOperacion> EliminarAsync(int userId, int idJuego, CancellationToken cancellationToken);
 }

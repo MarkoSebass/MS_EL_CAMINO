@@ -189,19 +189,6 @@
 .gaming-section-footnote { margin: 8px 0 0 42px; }
 
 .gaming-feature-row--lower { margin-bottom: 76px; }
-.gaming-hall__personal { color: var(--gaming-purple); font-family: var(--font-data); font-size: 8px; letter-spacing: .08em; white-space: nowrap; }
-.gaming-hall__list { display: grid; }
-.gaming-hall__entry { display: grid; grid-template-columns: 34px 32px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 53px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
-.gaming-hall__medal { font-size: 17px; }
-.gaming-hall__rank { color: var(--smoke); font-family: var(--font-data); font-size: 9px; }
-.gaming-hall__game { color: var(--lime); font-size: 11px; font-weight: 600; }
-.gaming-hall__placeholder { color: var(--smoke); font-size: 10px; }
-.gaming-milestones__list { display: grid; gap: 7px; }
-.gaming-milestones__list > div { display: flex; align-items: center; gap: 11px; padding: 9px 10px; border: 1px solid rgba(255, 255, 255, .055); border-radius: 8px; background: rgba(255, 255, 255, .02); }
-.gaming-milestones__list > div > i { color: var(--gaming-purple); font-size: 15px; }
-.gaming-milestones__list span { display: grid; gap: 3px; }
-.gaming-milestones__list strong { color: var(--ash); font-size: 10px; font-weight: 600; }
-.gaming-milestones__list small { color: var(--smoke); font-size: 9px; }
 
 
 
@@ -236,8 +223,6 @@
     .gaming-timeline__year { grid-template-columns: 1fr; gap: 12px; padding-left: 34px; }
     .gaming-timeline__games { grid-template-columns: 1fr; }
     .gaming-section-footnote { margin-left: 34px; }
-    .gaming-hall__entry { grid-template-columns: 28px 24px minmax(0, 1fr); gap: 7px; }
-    .gaming-hall__placeholder { grid-column: 3; margin-top: -8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -264,9 +249,6 @@
 .gaming-timeline-game__icon { overflow: hidden; }
 .gaming-timeline-game__icon img { width: 100%; height: 100%; object-fit: cover; }
 
-.gaming-hall__entry { width: 100%; padding: 0; border-width: 0 0 1px; border-style: solid; border-color: rgba(255, 255, 255, .06); background: none; color: inherit; text-align: left; }
-button.gaming-hall__entry { cursor: pointer; transition: background .18s ease; }
-button.gaming-hall__entry:hover { background: rgba(242, 177, 52, .045); }
 
 .gaming-heading-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
 
@@ -546,12 +528,7 @@ button.gaming-hall__entry:hover { background: rgba(242, 177, 52, .045); }
 .gaming-btn--success { border: 1px solid rgba(198, 207, 157, .38); background: linear-gradient(135deg, rgba(112, 132, 82, .27), rgba(198, 207, 157, .11)); color: #d7e1ae; }
 .gaming-btn--success:hover:not(:disabled) { border-color: rgba(215, 225, 174, .72); background: linear-gradient(135deg, rgba(112, 132, 82, .38), rgba(198, 207, 157, .18)); color: #eff3d9; }
 
-.gaming-icon-action { display: grid; width: 44px; min-width: 44px; height: 44px; padding: 0; place-items: center; border-radius: 13px; font-size: 16px; transition: transform .18s ease, color .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease; }
-.gaming-icon-action--edit { border: 1px solid rgba(242, 177, 52, .35); background: linear-gradient(145deg, rgba(242, 177, 52, .14), rgba(242, 177, 52, .045)); color: var(--ray); }
-.gaming-icon-action--edit:hover { transform: translateY(-2px); border-color: var(--ray); background: var(--ray); color: var(--void); box-shadow: 0 7px 20px rgba(242, 177, 52, .18); }
-.gaming-icon-action--delete { border: 1px solid rgba(239, 68, 68, .28); background: linear-gradient(145deg, rgba(239, 68, 68, .12), rgba(239, 68, 68, .035)); color: #ffaaaa; }
-.gaming-icon-action--delete:hover { transform: translateY(-2px); border-color: #ef4444; background: #ef4444; color: #fff; box-shadow: 0 7px 20px rgba(239, 68, 68, .16); }
-.gaming-icon-action:focus-visible, .gaming-btn:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+.gaming-btn:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
 
 .gaming-dialog__close-action { display: inline-flex; min-width: 140px; min-height: 44px; align-items: center; justify-content: center; gap: 9px; border: 1px solid rgba(242, 177, 52, .34); border-radius: 12px; background: linear-gradient(135deg, rgba(242, 177, 52, .14), rgba(242, 177, 52, .055)); color: var(--ray); font-size: 12px; font-weight: 600; transition: transform .18s ease, background .18s ease, border-color .18s ease, color .18s ease; }
 .gaming-dialog__close-action:hover { transform: translateY(-1px); border-color: var(--ray); background: var(--ray); color: var(--void); }
@@ -569,7 +546,7 @@ button.gaming-hall__entry:hover { background: rgba(242, 177, 52, .045); }
 .gaming-form-section legend i { color: #d3a64f; }
 .gaming-form-section legend + * { clear: left; }
 .gaming-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; }
-.gaming-form-grid label, .gaming-cover-field label { display: grid; align-content: start; gap: 8px; margin: 0; }
+.gaming-form-grid label { display: grid; align-content: start; gap: 8px; margin: 0; }
 .gaming-form-grid__wide { grid-column: 1 / -1; }
 .gaming-field-label { display: flex; min-height: 17px; align-items: center; gap: 7px; color: rgba(237, 234, 227, .78); font-size: 10px; font-weight: 600; letter-spacing: .025em; }
 .gaming-field-label > i { color: #d3a64f; font-size: 12px; }
@@ -599,10 +576,6 @@ button.gaming-hall__entry:hover { background: rgba(242, 177, 52, .045); }
 .gaming-dialog .form-control:user-invalid, .gaming-dialog .form-select:user-invalid { border-color: rgba(239, 68, 68, .6); }
 
 .gaming-form-hint { margin: 12px 0 0; color: rgba(237, 234, 227, .5); font-size: 10px; line-height: 1.5; }
-.gaming-cover-field .gaming-form-hint { margin-top: 0; }
-.gaming-cover-field { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: start; gap: 16px; }
-.gaming-cover-field__preview { display: grid; width: 82px; height: 108px; overflow: hidden; place-items: center; border: 1px dashed rgba(242, 177, 52, .3); border-radius: 12px; background: rgba(0, 0, 0, .25); color: rgba(242, 177, 52, .6); font-size: 24px; }
-.gaming-cover-field__preview img { width: 100%; height: 100%; object-fit: cover; }
 
 /* ---------- Confirmación ---------- */
 .gaming-confirm { overflow: hidden; border: 1px solid rgba(242, 177, 52, .2); border-radius: 20px; background: linear-gradient(160deg, rgba(242, 177, 52, .055), rgba(255, 255, 255, .012) 48%); }
@@ -711,12 +684,11 @@ button.gaming-hall__entry:hover { background: rgba(242, 177, 52, .045); }
     .gaming-dialog__close-action { width: 100%; }
     .gaming-confirm__actions .gaming-btn, .gaming-dialog__actions--end .gaming-btn { flex: 1 1 auto; }
     .gaming-session-stats { grid-template-columns: 1fr; }
-    .gaming-cover-field { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .gaming-dialog .modal-content, .gaming-session-hud__pulse { animation: none; }
-    .gaming-library-card, .gaming-btn, .gaming-icon-action, .gaming-status-picker button, .gaming-dialog__field { transition: none; }
+    .gaming-library-card, .gaming-btn, .gaming-status-picker button, .gaming-dialog__field { transition: none; }
 }
 
 /* ==========================================================================
@@ -983,4 +955,157 @@ button.gaming-hall__entry:hover { background: rgba(242, 177, 52, .045); }
 
 @media (prefers-reduced-motion: reduce) {
     .gaming-universe-card, .gaming-universe-card__art, .gaming-universe-card__glyph, .gaming-poster, .gaming-poster__art { transition: none; }
+}
+
+/* ==========================================================================
+   GAMING HUB - PAGINACIÓN DE LA BIBLIOTECA (9 por página)
+   ========================================================================== */
+.gaming-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .06); }
+.gaming-pager__summary { color: var(--smoke); font-family: var(--font-data); font-size: 10px; letter-spacing: .06em; }
+.gaming-pager__pages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gaming-pager__btn { display: inline-flex; min-width: 40px; height: 40px; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 11px; background: rgba(255, 255, 255, .03); color: var(--ash); font-family: var(--font-data); font-size: 12px; transition: border-color .18s ease, background .18s ease, color .18s ease, transform .18s ease; }
+.gaming-pager__btn:hover:not(:disabled):not(.is-current) { transform: translateY(-1px); border-color: rgba(242, 177, 52, .45); background: rgba(242, 177, 52, .08); color: var(--lime); }
+.gaming-pager__btn.is-current { border-color: var(--ray); background: var(--ray); color: var(--void); font-weight: 700; cursor: default; }
+.gaming-pager__btn:disabled { opacity: .35; cursor: not-allowed; }
+.gaming-pager__btn:focus-visible { outline: 2px solid rgba(242, 177, 52, .75); outline-offset: 2px; }
+.gaming-pager__btn--nav { font-family: var(--font-body); font-size: 12px; font-weight: 600; }
+.gaming-pager__gap { min-width: 22px; color: var(--smoke); text-align: center; }
+
+@media (max-width: 575.98px) {
+    .gaming-pager { justify-content: center; }
+    .gaming-pager__summary { width: 100%; text-align: center; }
+    .gaming-pager__nav-label { display: none; }
+    .gaming-pager__btn { min-width: 38px; height: 38px; padding: 0 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gaming-pager__btn { transition: none; }
+}
+
+/* ==========================================================================
+   GAMING HUB - HALL OF FAME (podio)
+   ========================================================================== */
+.gaming-hall, .gaming-achievements { height: 100%; }
+.gaming-hall__personal { color: var(--gaming-purple); font-family: var(--font-data); font-size: 8px; letter-spacing: .08em; white-space: nowrap; }
+
+.gaming-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; margin: 6px 0 14px; }
+.gaming-podium__spot { position: relative; display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; text-align: center; }
+.gaming-podium__spot:focus-visible { outline: none; }
+.gaming-podium__spot:focus-visible .gaming-podium__cover { outline: 2px solid rgba(242, 177, 52, .8); outline-offset: 3px; }
+
+.gaming-podium__cover { position: relative; width: 78%; aspect-ratio: 3 / 4; overflow: visible; border-radius: 12px; transition: transform .25s ease; }
+.gaming-podium__cover .gaming-poster__art { overflow: hidden; border: 1px solid rgba(255, 255, 255, .1); border-radius: 12px; box-shadow: 0 14px 30px rgba(0, 0, 0, .45); }
+.gaming-podium__cover .gaming-poster__monogram { font-size: clamp(22px, 2.4vw, 32px); }
+.gaming-podium__spot--1 .gaming-podium__cover { width: 92%; }
+.gaming-podium__spot--1 .gaming-podium__cover .gaming-poster__art { border-color: rgba(242, 177, 52, .55); box-shadow: 0 18px 40px rgba(0, 0, 0, .5), 0 0 34px rgba(242, 177, 52, .16); }
+.gaming-podium__spot:hover .gaming-podium__cover { transform: translateY(-4px); }
+
+.gaming-podium__rank { position: absolute; z-index: 3; bottom: -11px; left: 50%; display: inline-flex; min-width: 30px; height: 26px; align-items: center; justify-content: center; gap: 4px; padding: 0 9px; border-radius: 999px; font-family: var(--font-data); font-size: 11px; font-weight: 700; transform: translateX(-50%); box-shadow: 0 6px 16px rgba(0, 0, 0, .45); }
+.gaming-podium__spot--1 .gaming-podium__rank { background: linear-gradient(135deg, #ffd977, #f2b134); color: #1a1206; }
+.gaming-podium__spot--2 .gaming-podium__rank { background: linear-gradient(135deg, #f1f3f6, #aeb5c0); color: #16181c; }
+.gaming-podium__spot--3 .gaming-podium__rank { background: linear-gradient(135deg, #f0b27a, #b26a35); color: #1b0f06; }
+
+.gaming-podium__info { display: grid; width: 100%; min-width: 0; gap: 2px; margin-top: 8px; }
+.gaming-podium__title { overflow: hidden; color: var(--lime); font-size: 12px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.gaming-podium__score { color: var(--ray); font-family: var(--font-display); font-size: 18px; font-weight: 700; letter-spacing: -.03em; }
+.gaming-podium__spot--1 .gaming-podium__score { font-size: 22px; }
+.gaming-podium__hours { color: var(--smoke); font-size: 9px; }
+
+.gaming-podium__base { display: grid; width: 100%; place-items: center; border: 1px solid rgba(255, 255, 255, .07); border-bottom: 0; border-radius: 12px 12px 0 0; background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .01)); color: rgba(237, 234, 227, .25); font-family: var(--font-display); font-size: 20px; font-weight: 800; }
+.gaming-podium__spot--1 .gaming-podium__base { height: 58px; border-color: rgba(242, 177, 52, .25); background: linear-gradient(180deg, rgba(242, 177, 52, .16), rgba(242, 177, 52, .02)); color: rgba(242, 177, 52, .6); }
+.gaming-podium__spot--2 .gaming-podium__base { height: 40px; }
+.gaming-podium__spot--3 .gaming-podium__base { height: 28px; }
+
+.gaming-podium__empty { display: grid; grid-column: 1 / -1; min-height: 200px; align-content: center; justify-items: center; gap: 10px; padding: 20px; border: 1px dashed rgba(242, 177, 52, .22); border-radius: 14px; color: var(--ray); text-align: center; }
+.gaming-podium__empty i { font-size: 28px; }
+.gaming-podium__empty p { max-width: 280px; margin: 0; color: var(--smoke); font-size: 12px; line-height: 1.55; }
+
+.gaming-hall__list { display: grid; gap: 6px; }
+.gaming-hall__entry { display: grid; width: 100%; grid-template-columns: 26px 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid rgba(255, 255, 255, .06); border-radius: 11px; background: rgba(255, 255, 255, .02); color: inherit; text-align: left; cursor: pointer; transition: border-color .18s ease, background .18s ease; }
+.gaming-hall__entry:hover { border-color: rgba(242, 177, 52, .3); background: rgba(242, 177, 52, .05); }
+.gaming-hall__rank { color: var(--smoke); font-family: var(--font-data); font-size: 10px; }
+.gaming-hall__thumb { display: grid; width: 34px; height: 42px; overflow: hidden; place-items: center; border: 1px solid rgba(255, 255, 255, .08); border-radius: 8px; background: #0c0c0e; color: rgba(237, 234, 227, .35); font-size: 14px; }
+.gaming-hall__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.gaming-hall__game { overflow: hidden; color: var(--lime); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.gaming-hall__score { color: var(--ray); font-family: var(--font-data); font-size: 11px; }
+
+.gaming-panel-note { display: flex; align-items: flex-start; gap: 7px; }
+.gaming-panel-note > i { color: var(--ray); }
+
+/* ==========================================================================
+   GAMING HUB - LOGROS PERSONALES
+   ========================================================================== */
+.gaming-achievements__score { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; }
+.gaming-achievements__ring { --value: 0; display: grid; width: 52px; height: 52px; place-items: center; border-radius: 50%; background: radial-gradient(closest-side, #141416 78%, transparent 80% 100%), conic-gradient(var(--ray) calc(var(--value) * 1%), rgba(255, 255, 255, .08) 0); }
+.gaming-achievements__ring strong { color: var(--lime); font-family: var(--font-data); font-size: 11px; }
+.gaming-achievements__score-copy { display: grid; gap: 2px; }
+.gaming-achievements__score-copy strong { color: var(--lime); font-family: var(--font-display); font-size: 18px; letter-spacing: -.03em; }
+.gaming-achievements__score-copy small { color: var(--smoke); font-family: var(--font-data); font-size: 8px; letter-spacing: .12em; }
+
+.gaming-achievements__next { margin: 4px 0 14px; }
+.gaming-achievements__next-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid rgba(242, 177, 52, .22); border-radius: 14px; background: linear-gradient(120deg, rgba(242, 177, 52, .1), rgba(242, 177, 52, .02) 60%); }
+.gaming-achievements__next-card.is-complete { color: var(--ray); font-size: 13px; }
+.gaming-achievements__next-copy { display: grid; min-width: 0; flex: 1; gap: 2px; }
+.gaming-achievements__next-copy small { color: var(--ray); font-family: var(--font-data); font-size: 8px; letter-spacing: .14em; }
+.gaming-achievements__next-copy strong { color: var(--lime); font-size: 15px; }
+.gaming-achievements__next-copy span { color: rgba(237, 234, 227, .6); font-size: 11px; }
+.gaming-achievements__next-percent { color: var(--ray); font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -.04em; }
+
+.gaming-achievements__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+.gaming-achievement {
+    --tier: 205, 127, 50;
+    position: relative;
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 12px;
+    border: 1px solid rgba(255, 255, 255, .06);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .02);
+    transition: border-color .2s ease, background .2s ease;
+}
+
+.gaming-achievement--bronze { --tier: 205, 127, 50; }
+.gaming-achievement--silver { --tier: 196, 204, 214; }
+.gaming-achievement--gold { --tier: 242, 177, 52; }
+
+.gaming-achievement__medal { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; border: 1px solid rgba(255, 255, 255, .1); border-radius: 12px; background: rgba(255, 255, 255, .03); color: rgba(237, 234, 227, .3); font-size: 16px; }
+.gaming-achievements__next-card .gaming-achievement__medal,
+.gaming-achievement.is-unlocked .gaming-achievement__medal { border-color: rgba(var(--tier), .5); background: radial-gradient(circle at 30% 25%, rgba(var(--tier), .45), rgba(var(--tier), .1) 70%); color: rgb(var(--tier)); box-shadow: 0 0 18px rgba(var(--tier), .14); }
+.gaming-achievement.is-unlocked { border-color: rgba(var(--tier), .22); background: linear-gradient(120deg, rgba(var(--tier), .08), rgba(255, 255, 255, .015) 70%); }
+.gaming-achievement:hover { border-color: rgba(var(--tier), .35); }
+
+.gaming-achievement__body { display: grid; min-width: 0; flex: 1; gap: 3px; }
+.gaming-achievement__heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gaming-achievement__heading strong { overflow: hidden; color: var(--lime); font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.gaming-achievement:not(.is-unlocked) .gaming-achievement__heading strong { color: rgba(237, 234, 227, .72); }
+.gaming-achievement__tier { flex: 0 0 auto; color: rgba(var(--tier), .85); font-family: var(--font-data); font-size: 7px; letter-spacing: .12em; }
+.gaming-achievement__body p { margin: 0; overflow: hidden; color: var(--smoke); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.gaming-achievement__done { display: inline-flex; align-items: center; gap: 5px; color: rgb(var(--tier)); font-size: 10px; font-weight: 600; }
+.gaming-achievement__progress { display: flex; align-items: center; gap: 8px; }
+.gaming-achievement__track { height: 4px; flex: 1; overflow: hidden; border-radius: 99px; background: rgba(255, 255, 255, .08); }
+.gaming-achievement__track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, rgba(var(--tier), .6), rgb(var(--tier))); transition: width .5s ease; }
+.gaming-achievement__progress small { flex: 0 0 auto; color: rgba(237, 234, 227, .55); font-family: var(--font-data); font-size: 9px; }
+
+.gaming-achievement.is-new { animation: gaming-achievement-unlock 1.6s ease-out 2; }
+@keyframes gaming-achievement-unlock {
+    0% { box-shadow: 0 0 0 0 rgba(var(--tier), .55); }
+    60% { box-shadow: 0 0 0 10px rgba(var(--tier), 0); }
+    100% { box-shadow: 0 0 0 0 rgba(var(--tier), 0); }
+}
+
+@media (max-width: 575.98px) {
+    .gaming-achievements__grid { grid-template-columns: 1fr; }
+    .gaming-achievements__score { margin-top: 6px; }
+    .gaming-podium { gap: 6px; }
+    .gaming-podium__title { font-size: 11px; }
+    .gaming-podium__score { font-size: 15px; }
+    .gaming-podium__spot--1 .gaming-podium__score { font-size: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gaming-achievement.is-new { animation: none; }
+    .gaming-podium__cover, .gaming-achievement, .gaming-achievement__track span, .gaming-hall__entry { transition: none; }
 }

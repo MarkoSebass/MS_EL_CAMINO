@@ -33,10 +33,7 @@ public class GamingHubController : Controller
 
         var model = new GamingHubPageViewModel
         {
-            Dashboard = await _gamingHub.GetDashboardAsync(viewer, cancellationToken),
-            Categorias = viewer.EsAdmin
-                ? await _gamingHub.GetCategoriasAsync(cancellationToken)
-                : []
+            Dashboard = await _gamingHub.GetDashboardAsync(viewer, cancellationToken)
         };
 
         return View(model);

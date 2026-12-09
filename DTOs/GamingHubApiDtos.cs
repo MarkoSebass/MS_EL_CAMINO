@@ -4,34 +4,12 @@ using MS_EL_CAMINO.ViewModels;
 namespace MS_EL_CAMINO.DTOs;
 
 /// <summary>
-/// Datos para editar la ficha de un videojuego del Gaming Hub. Los juegos se registran desde el catálogo.
+/// Datos de la partida de un juego: lo que solo gestiona el Gaming Hub.
+/// La ficha del juego (título, plataforma, categoría, portada) se edita en el catálogo.
 /// </summary>
-public sealed class GamingHubJuegoGuardarDto
+public sealed class GamingHubPartidaDto
 {
-    /// <summary>Categoría del juego (GET /api/gaming-hub/categorias).</summary>
-    [Range(1, int.MaxValue, ErrorMessage = "Selecciona una categoría válida.")]
-    public int IdCategoria { get; set; }
-
-    /// <summary>Título del videojuego.</summary>
-    [Required(ErrorMessage = "El título es obligatorio.")]
-    [StringLength(200, ErrorMessage = "El título admite como máximo 200 caracteres.")]
-    public string Titulo { get; set; } = string.Empty;
-
-    /// <summary>Plataforma donde se juega (PC, PlayStation 5, Switch...).</summary>
-    [Required(ErrorMessage = "La plataforma es obligatoria.")]
-    [StringLength(100, ErrorMessage = "La plataforma admite como máximo 100 caracteres.")]
-    public string Plataforma { get; set; } = string.Empty;
-
-    /// <summary>Género del videojuego (opcional).</summary>
-    [StringLength(100, ErrorMessage = "El género admite como máximo 100 caracteres.")]
-    public string? Genero { get; set; }
-
-    /// <summary>COLECCION (ya lo tienes) o DESEADO (próximas aventuras).</summary>
-    [Required(ErrorMessage = "Indica dónde se guardará el juego.")]
-    [RegularExpression("^(COLECCION|DESEADO)$", ErrorMessage = "La ubicación debe ser COLECCION o DESEADO.")]
-    public string EstadoColeccion { get; set; } = GamingHubEstados.Coleccion;
-
-    /// <summary>PENDIENTE, JUGANDO, COMPLETADO o ABANDONADO. Los juegos DESEADO quedan siempre PENDIENTE.</summary>
+    /// <summary>PENDIENTE, JUGANDO, COMPLETADO o ABANDONADO.</summary>
     [Required(ErrorMessage = "El estado es obligatorio.")]
     [RegularExpression("^(PENDIENTE|JUGANDO|COMPLETADO|ABANDONADO)$", ErrorMessage = "El estado no es válido.")]
     public string Estado { get; set; } = GamingHubEstados.Pendiente;
@@ -55,10 +33,6 @@ public sealed class GamingHubJuegoGuardarDto
 
     /// <summary>Fecha en que lo terminaste (yyyy-MM-dd). No puede ser anterior a la fecha de inicio.</summary>
     public DateOnly? FechaFin { get; set; }
-
-    /// <summary>Portada: URL http(s) o ruta interna que empiece con "/".</summary>
-    [StringLength(500, ErrorMessage = "La URL de la portada admite como máximo 500 caracteres.")]
-    public string? ImagenUrl { get; set; }
 }
 
 /// <summary>
@@ -103,15 +77,6 @@ public sealed class GamingHubQuickLogDto
     /// <summary>Porcentaje de avance a sumar (0 a 100).</summary>
     [Range(0, 100, ErrorMessage = "El avance a sumar debe estar entre 0 y 100.")]
     public int ProgresoSumar { get; set; }
-}
-
-/// <summary>
-/// Categoría disponible para clasificar juegos.
-/// </summary>
-public sealed class GamingHubCategoriaDto
-{
-    public int IdCategoria { get; init; }
-    public string Nombre { get; init; } = string.Empty;
 }
 
 /// <summary>

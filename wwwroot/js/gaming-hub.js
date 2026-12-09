@@ -9,6 +9,8 @@
     // Estado y constantes
     // ======================================================================
     const SESSION_STORAGE_KEY = 'gamingHubActiveSession';
+    const PAGE_SIZE = 9;
+    const ACHIEVEMENTS_STORAGE_KEY = 'gamingHubAchievements';
     const API = '/api/gaming-hub';
 
     const STATUS = {
@@ -28,6 +30,7 @@
     const state = {
         data: parseInitialData(),
         search: '',
+        page: 1,
         statusFilter: 'TODOS',
         selectedId: null,
         mode: 'details',
@@ -229,7 +232,7 @@
         renderTimeline();
         renderLibrary();
         renderHall();
-        renderMilestones();
+        renderAchievements();
         renderUniverses();
         renderFuture();
     }
@@ -402,6 +405,67 @@
         });
     }
 
+    /** Páginas visibles: primera, última y las vecinas de la actual, con "…" entre saltos. */
+    function pageNumbers(current, totalPages) {
+        const pages = new Set([1, totalPages, current - 1, current, current + 1]);
+        const sorted = [...pages].filter((page) => page >= 1 && page <= totalPages).sort((a, b) => a - b);
+        const result = [];
+        sorted.forEach((page, index) => {
+            if (index && page - sorted[index - 1] > 1) result.push(null);
+            result.push(page);
+        });
+        return result;
+    }
+
+    function renderPager(count, totalPages) {
+        const pager = document.getElementById('gaming-library-pager');
+        if (!pager) return;
+        if (count <= PAGE_SIZE) {
+            pager.hidden = true;
+            pager.replaceChildren();
+            return;
+        }
+
+        pager.hidden = false;
+        const first = (state.page - 1) * PAGE_SIZE + 1;
+        const last = Math.min(count, state.page * PAGE_SIZE);
+        const summary = el('span', 'gaming-pager__summary', `Mostrando ${first}–${last} de ${count}`);
+
+        const pageButton = (label, page, { glyph, disabled = false, current = false, aria } = {}) => {
+            const button = el('button', `gaming-pager__btn${current ? ' is-current' : ''}${glyph ? ' gaming-pager__btn--nav' : ''}`);
+            button.type = 'button';
+            button.dataset.page = String(page);
+            button.disabled = disabled;
+            if (current) button.setAttribute('aria-current', 'page');
+            if (aria) button.setAttribute('aria-label', aria);
+            if (glyph) button.appendChild(icon(glyph));
+            if (label) button.appendChild(el('span', glyph ? 'gaming-pager__nav-label' : null, label));
+            return button;
+        };
+
+        const list = el('div', 'gaming-pager__pages');
+        list.appendChild(pageButton('Anterior', state.page - 1, { glyph: 'bi-chevron-left', disabled: state.page === 1, aria: 'Página anterior' }));
+        pageNumbers(state.page, totalPages).forEach((page) => {
+            if (page === null) {
+                list.appendChild(el('span', 'gaming-pager__gap', '…'));
+            } else {
+                list.appendChild(pageButton(String(page), page, { current: page === state.page, aria: `Página ${page}` }));
+            }
+        });
+        const next = pageButton('Siguiente', state.page + 1, { glyph: 'bi-chevron-right', disabled: state.page === totalPages, aria: 'Página siguiente' });
+        next.appendChild(next.firstChild); // ícono a la derecha
+        list.appendChild(next);
+
+        pager.replaceChildren(summary, list);
+    }
+
+    function goToPage(page) {
+        if (page === state.page) return;
+        state.page = page;
+        renderLibrary();
+        document.getElementById('gaming-library')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     function renderLibrary() {
         const grid = document.getElementById('gaming-library-grid');
         const counter = document.getElementById('gaming-library-count');
@@ -411,19 +475,24 @@
         const total = (state.data.biblioteca || []).length;
         if (counter) counter.textContent = games.length === total ? `${total} ${total === 1 ? 'juego' : 'juegos'}` : `${games.length} de ${total}`;
 
+        const totalPages = Math.max(1, Math.ceil(games.length / PAGE_SIZE));
+        state.page = Math.min(Math.max(1, state.page), totalPages);
+        renderPager(games.length, totalPages);
+
         if (!games.length) {
             const col = el('div', 'col-12');
             const empty = el('div', 'gaming-timeline__empty');
             empty.append(
                 icon(total ? 'bi-search' : 'bi-controller'),
-                el('p', null, total ? 'No se encontraron juegos con los filtros actuales.' : 'Tu biblioteca está vacía. Registra tu primer juego para empezar tu historia.')
+                el('p', null, total ? 'No se encontraron juegos con los filtros actuales.' : 'Tu biblioteca está vacía. Los juegos que registres en el catálogo aparecerán aquí.')
             );
             col.appendChild(empty);
             grid.replaceChildren(col);
             return;
         }
 
-        grid.replaceChildren(...games.map((game) => {
+        const start = (state.page - 1) * PAGE_SIZE;
+        grid.replaceChildren(...games.slice(start, start + PAGE_SIZE).map((game) => {
             const col = el('div', 'col');
             const card = el('article', 'gaming-panel card gaming-library-card');
             card.tabIndex = 0;
@@ -460,52 +529,200 @@
         }));
     }
 
+    // ---------- Hall of Fame: podio (1-3) + menciones (4-5) ----------
     function renderHall() {
+        const podium = document.getElementById('gaming-hall-podium');
         const list = document.getElementById('gaming-hall-list');
-        if (!list) return;
+        if (!podium || !list) return;
         const items = state.data.hallOfFame || [];
-        const medals = ['🥇', '🥈', '🥉', '🏅', '🏅'];
 
-        const rows = [];
-        for (let index = 0; index < 5; index++) {
-            const item = items[index];
-            const row = el(item ? 'button' : 'div', 'gaming-hall__entry');
-            if (item) {
-                row.type = 'button';
-                row.dataset.gameId = item.juego.idJuego;
-            }
-            const medal = el('span', 'gaming-hall__medal', item?.medalla || medals[index]);
-            medal.setAttribute('aria-hidden', 'true');
-            row.append(
-                medal,
-                el('span', 'gaming-hall__rank', `0${index + 1}`),
-                el('span', 'gaming-hall__game', item ? item.juego.titulo : index === 0 ? 'Tu juego favorito' : `${index + 1}º lugar`),
-                el('span', 'gaming-hall__placeholder', item ? formatScore(item.juego.calificacionPersonal) : 'Califica un juego')
-            );
-            rows.push(row);
+        if (!items.length) {
+            const empty = el('div', 'gaming-podium__empty');
+            empty.append(icon('bi-trophy'), el('p', null, 'Califica tus juegos desde «Editar partida» y tu podio personal aparecerá aquí.'));
+            podium.replaceChildren(empty);
+            list.replaceChildren();
+            return;
         }
-        list.replaceChildren(...rows);
-    }
 
-    function renderMilestones() {
-        const list = document.getElementById('gaming-milestones-list');
-        if (!list) return;
-        const stats = state.data.estadisticas || {};
-        const total = state.data.resumen?.juegosTotales ?? 0;
-        const items = [
-            ['bi-flag', 'Primer juego completado', stats.primerCompletado || 'En camino — completa tu primer juego'],
-            ['bi-clock-history', 'Mayor maratón', stats.juegoMasLargo && stats.juegoMasLargo !== 'Sin datos' ? `${stats.juegoMasLargo} (${formatHours(stats.juegoMasLargoHoras)})` : 'Acumula horas en tu biblioteca'],
-            ['bi-controller', 'Plataforma principal', stats.plataformaFavorita || 'Sin datos'],
-            ['bi-compass', 'Género predilecto', stats.generoFavorito || 'Sin datos'],
-            ['bi-trophy', 'Tiempo total de juego', `${formatHours(stats.horasTotalesJugadas)} en ${total} ${total === 1 ? 'juego' : 'juegos'}`]
-        ];
-        list.replaceChildren(...items.map(([glyph, title, detail]) => {
-            const row = el('div');
-            const copy = el('span');
-            copy.append(el('strong', null, title), el('small', null, detail));
-            row.append(icon(glyph), copy);
+        // Orden visual del podio: 2º, 1º, 3º
+        const places = [1, 0, 2].filter((index) => items[index]);
+        podium.replaceChildren(...places.map((index) => {
+            const game = items[index].juego;
+            const spot = el('article', `gaming-podium__spot gaming-podium__spot--${index + 1}`);
+            spot.tabIndex = 0;
+            spot.setAttribute('role', 'button');
+            spot.dataset.gameId = game.idJuego;
+            spot.setAttribute('aria-label', `Puesto ${index + 1}: ${game.titulo}, ${formatScore(game.calificacionPersonal)}`);
+
+            const cover = el('div', 'gaming-podium__cover');
+            cover.appendChild(posterArt(game));
+            const badge = el('span', 'gaming-podium__rank');
+            if (index === 0) badge.appendChild(icon('bi-trophy-fill'));
+            badge.appendChild(document.createTextNode(String(index + 1)));
+            cover.appendChild(badge);
+
+            const info = el('div', 'gaming-podium__info');
+            info.append(
+                el('strong', 'gaming-podium__title', game.titulo),
+                el('span', 'gaming-podium__score', formatScore(game.calificacionPersonal)),
+                el('small', 'gaming-podium__hours', `${formatHours(game.horasJugadas)} jugadas`)
+            );
+            const base = el('span', 'gaming-podium__base', `0${index + 1}`);
+            base.setAttribute('aria-hidden', 'true');
+            spot.append(cover, info, base);
+            return spot;
+        }));
+
+        list.replaceChildren(...items.slice(3, 5).map((item, offset) => {
+            const game = item.juego;
+            const row = el('button', 'gaming-hall__entry');
+            row.type = 'button';
+            row.dataset.gameId = game.idJuego;
+            row.append(
+                el('span', 'gaming-hall__rank', `0${offset + 4}`),
+                coverNode(game, 'gaming-hall__thumb'),
+                el('span', 'gaming-hall__game', game.titulo),
+                el('span', 'gaming-hall__score', formatScore(game.calificacionPersonal))
+            );
             return row;
         }));
+    }
+
+    // ---------- Logros personales: se calculan con la biblioteca y se desbloquean solos ----------
+    const TIER_LABELS = { bronze: 'BRONCE', silver: 'PLATA', gold: 'ORO' };
+
+    function buildAchievements() {
+        const library = state.data.biblioteca || [];
+        const stats = state.data.estadisticas || {};
+        const completed = library.filter((game) => statusKey(game) === 'COMPLETADO');
+        const rated = library.filter((game) => game.calificacionPersonal !== null && game.calificacionPersonal !== undefined);
+        const totalHours = library.reduce((sum, game) => sum + number(game.horasJugadas), 0);
+        const longest = library.reduce((best, game) => (number(game.horasJugadas) > number(best?.horasJugadas) ? game : best), null);
+        const masterpiece = rated.find((game) => number(game.calificacionPersonal) >= 10);
+        const distinct = (values) => new Set(values.filter(Boolean).map((value) => normalizeText(value).trim())).size;
+        const platforms = distinct(library.map((game) => game.plataforma));
+        const genres = distinct(library.map((game) => game.genero));
+        const completionRate = library.length ? Math.round((completed.length / library.length) * 100) : 0;
+        const hours = (value) => Math.floor(value).toLocaleString('es-PE');
+
+        return [
+            { id: 'first-win', tier: 'bronze', glyph: 'bi-flag-fill', title: 'Primera victoria', description: 'Completa tu primer juego.', current: completed.length, goal: 1, unit: 'juego', detail: stats.primerCompletado },
+            { id: 'collector', tier: 'bronze', glyph: 'bi-collection-fill', title: 'Coleccionista', description: 'Reúne 25 juegos en tu biblioteca.', current: library.length, goal: 25, unit: 'juegos' },
+            { id: 'critic', tier: 'bronze', glyph: 'bi-star-half', title: 'Crítico de confianza', description: 'Califica 10 juegos de tu biblioteca.', current: rated.length, goal: 10, unit: 'calificados' },
+            { id: 'multiplatform', tier: 'bronze', glyph: 'bi-display', title: 'Multiplataforma', description: 'Juega en 3 plataformas distintas.', current: platforms, goal: 3, unit: 'plataformas' },
+            { id: 'finisher', tier: 'silver', glyph: 'bi-trophy', title: 'Cazador de finales', description: 'Completa 10 juegos.', current: completed.length, goal: 10, unit: 'completados' },
+            { id: 'marathon', tier: 'silver', glyph: 'bi-stopwatch-fill', title: 'Maratonista', description: 'Acumula 100 h en un solo juego.', current: number(longest?.horasJugadas), goal: 100, unit: 'h', format: hours, detail: longest && number(longest.horasJugadas) >= 100 ? longest.titulo : null },
+            { id: 'explorer', tier: 'silver', glyph: 'bi-compass-fill', title: 'Explorador de géneros', description: 'Juega 6 géneros diferentes.', current: genres, goal: 6, unit: 'géneros' },
+            { id: 'centurion', tier: 'silver', glyph: 'bi-clock-history', title: 'Medio millar', description: 'Suma 500 h de juego en total.', current: totalHours, goal: 500, unit: 'h', format: hours },
+            { id: 'masterpiece', tier: 'gold', glyph: 'bi-gem', title: 'Obra maestra', description: 'Dale un 10/10 a un juego.', current: masterpiece ? 1 : 0, goal: 1, unit: '10/10', detail: masterpiece?.titulo },
+            { id: 'legend', tier: 'gold', glyph: 'bi-trophy-fill', title: 'Leyenda', description: 'Completa 25 juegos.', current: completed.length, goal: 25, unit: 'completados' },
+            { id: 'thousand', tier: 'gold', glyph: 'bi-hourglass-split', title: 'Mil horas de camino', description: 'Suma 1 000 h de juego en total.', current: totalHours, goal: 1000, unit: 'h', format: hours },
+            { id: 'no-backlog', tier: 'gold', glyph: 'bi-check2-all', title: 'Sin pendientes', description: 'Completa la mitad de tu biblioteca.', current: completionRate, goal: 50, unit: '%' }
+        ].map((achievement) => ({
+            ...achievement,
+            unlocked: achievement.current >= achievement.goal,
+            percent: Math.min(100, Math.round((achievement.current / achievement.goal) * 100))
+        }));
+    }
+
+    function readStoredAchievements() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(ACHIEVEMENTS_STORAGE_KEY) || 'null');
+            return Array.isArray(saved) ? new Set(saved) : null;
+        } catch {
+            return null;
+        }
+    }
+
+    function achievementCard(achievement, isNew) {
+        const card = el('article', `gaming-achievement gaming-achievement--${achievement.tier}${achievement.unlocked ? ' is-unlocked' : ''}${isNew ? ' is-new' : ''}`);
+        card.setAttribute('aria-label', `${achievement.title}: ${achievement.unlocked ? 'desbloqueado' : `${achievement.percent} % completado`}`);
+
+        const medal = el('span', 'gaming-achievement__medal');
+        medal.appendChild(icon(achievement.unlocked ? achievement.glyph : 'bi-lock-fill'));
+
+        const body = el('div', 'gaming-achievement__body');
+        const heading = el('div', 'gaming-achievement__heading');
+        heading.append(el('strong', null, achievement.title), el('span', 'gaming-achievement__tier', TIER_LABELS[achievement.tier]));
+        body.appendChild(heading);
+        body.appendChild(el('p', null, achievement.unlocked && achievement.detail ? achievement.detail : achievement.description));
+
+        if (achievement.unlocked) {
+            const done = el('span', 'gaming-achievement__done');
+            done.append(icon('bi-check-circle-fill'), document.createTextNode('Desbloqueado'));
+            body.appendChild(done);
+        } else {
+            const format = achievement.format || ((value) => String(value));
+            const progress = el('div', 'gaming-achievement__progress');
+            const track = el('div', 'gaming-achievement__track');
+            track.setAttribute('role', 'progressbar');
+            track.setAttribute('aria-valuemin', '0');
+            track.setAttribute('aria-valuemax', '100');
+            track.setAttribute('aria-valuenow', String(achievement.percent));
+            const fill = el('span');
+            fill.style.width = `${achievement.percent}%`;
+            track.appendChild(fill);
+            progress.append(track, el('small', null, `${format(achievement.current)} / ${format(achievement.goal)} ${achievement.unit}`));
+            body.appendChild(progress);
+        }
+
+        card.append(medal, body);
+        return card;
+    }
+
+    function renderAchievements() {
+        const grid = document.getElementById('gaming-achievements-grid');
+        if (!grid) return;
+        const achievements = buildAchievements();
+        const unlocked = achievements.filter((achievement) => achievement.unlocked);
+
+        // Detecta los recién desbloqueados respecto a la última visita / acción.
+        const stored = readStoredAchievements();
+        const fresh = stored ? unlocked.filter((achievement) => !stored.has(achievement.id)) : [];
+        const freshIds = new Set(fresh.map((achievement) => achievement.id));
+        localStorage.setItem(ACHIEVEMENTS_STORAGE_KEY, JSON.stringify(unlocked.map((achievement) => achievement.id)));
+        fresh.forEach((achievement, index) => setTimeout(() => showToast(`🏆 Logro desbloqueado: ${achievement.title}`, 'success'), 400 + index * 700));
+
+        // Marcador general
+        const score = document.getElementById('gaming-achievements-score');
+        if (score) {
+            const percent = Math.round((unlocked.length / achievements.length) * 100);
+            const ring = el('span', 'gaming-achievements__ring');
+            ring.style.setProperty('--value', String(percent));
+            ring.appendChild(el('strong', null, `${percent}%`));
+            const copy = el('span', 'gaming-achievements__score-copy');
+            copy.append(el('strong', null, `${unlocked.length} / ${achievements.length}`), el('small', null, 'DESBLOQUEADOS'));
+            score.replaceChildren(ring, copy);
+        }
+
+        // Próximo logro: el bloqueado con más avance
+        const next = document.getElementById('gaming-achievements-next');
+        if (next) {
+            const candidate = achievements.filter((achievement) => !achievement.unlocked).sort((a, b) => b.percent - a.percent)[0];
+            if (!candidate) {
+                const all = el('div', 'gaming-achievements__next-card is-complete');
+                all.append(icon('bi-stars'), el('span', null, '¡Desbloqueaste todos tus logros! Tu camino gamer está completo… por ahora.'));
+                next.replaceChildren(all);
+            } else {
+                const format = candidate.format || ((value) => String(value));
+                const card = el('div', `gaming-achievements__next-card gaming-achievement--${candidate.tier}`);
+                const medal = el('span', 'gaming-achievement__medal');
+                medal.appendChild(icon(candidate.glyph));
+                const copy = el('div', 'gaming-achievements__next-copy');
+                copy.append(
+                    el('small', null, 'PRÓXIMO LOGRO'),
+                    el('strong', null, candidate.title),
+                    el('span', null, `${candidate.description} Te faltan ${format(Math.max(0, candidate.goal - candidate.current))} ${candidate.unit}.`)
+                );
+                const percent = el('span', 'gaming-achievements__next-percent', `${candidate.percent}%`);
+                card.append(medal, copy, percent);
+                next.replaceChildren(card);
+            }
+        }
+
+        // Desbloqueados primero; luego los más cercanos a lograrse.
+        const ordered = [...achievements].sort((a, b) => Number(b.unlocked) - Number(a.unlocked) || b.percent - a.percent);
+        grid.replaceChildren(...ordered.map((achievement) => achievementCard(achievement, freshIds.has(achievement.id))));
     }
 
     /** Portada generada para juegos sin imagen: iniciales del título y un tono derivado del nombre. */
@@ -638,6 +855,7 @@
         const filter = document.getElementById('gaming-status-filter');
         state.search = keyword;
         state.statusFilter = 'TODOS';
+        state.page = 1;
         if (search) search.value = keyword;
         if (filter) filter.value = 'TODOS';
         renderLibrary();
@@ -685,7 +903,7 @@
     // ---------- Modal principal: modos ----------
     const MODE_LABELS = {
         details: ['bi-controller', 'FICHA DEL JUEGO / TU RECORRIDO'],
-        edit: ['bi-pencil-square', 'EDICIÓN / AJUSTA LOS DETALLES'],
+        edit: ['bi-joystick', 'TU PARTIDA / AJUSTA TU AVANCE'],
         confirm: ['bi-shield-check', 'CONFIRMACIÓN / REVISA ANTES DE CONTINUAR']
     };
 
@@ -707,7 +925,7 @@
         const subtitle = document.getElementById('gaming-game-subtitle');
         title.textContent = game?.titulo || '';
         subtitle.textContent = mode === 'edit'
-            ? 'Los cambios se aplicarán a esta partida de tu historia.'
+            ? 'Estado, avance, horas, calificación y fechas de esta partida.'
             : mode === 'confirm'
                 ? 'Revisa el juego antes de confirmar esta acción.'
                 : isDesired(game) ? 'Una historia que espera su momento.' : 'Una partida, una parte de tu recorrido.';
@@ -773,6 +991,8 @@
 
         const acquire = $('[data-action="acquire"]', gameModalElement);
         if (acquire) acquire.hidden = !desired;
+        const edit = $('[data-action="edit"]', gameModalElement);
+        if (edit) edit.hidden = desired;
     }
 
     function openGame(id, { stack = false } = {}) {
@@ -791,43 +1011,11 @@
         }
     }
 
-    // ---------- Formulario ----------
-    function fillDatalist(id, values) {
-        const list = document.getElementById(id);
-        if (!list) return;
-        const unique = [...new Set(values.filter(Boolean).map((value) => value.trim()))].sort((a, b) => a.localeCompare(b, 'es'));
-        list.replaceChildren(...unique.map((value) => {
-            const option = document.createElement('option');
-            option.value = value;
-            return option;
-        }));
-    }
-
-    function updateCoverPreview() {
-        const url = gameForm.elements.imagenUrl.value.trim();
-        const preview = document.getElementById('gaming-form-cover-preview');
-        const placeholder = document.getElementById('gaming-form-cover-placeholder');
-        const valid = /^https?:\/\//i.test(url) || (url.startsWith('/') && !url.startsWith('//'));
-        preview.hidden = !valid;
-        placeholder.hidden = valid;
-        if (valid) {
-            preview.src = url;
-            preview.onerror = () => { preview.hidden = true; placeholder.hidden = false; };
-        } else {
-            preview.removeAttribute('src');
-        }
-    }
-
-    function updateFormSections() {
-        const desired = gameForm.elements.estadoColeccion.value === 'DESEADO';
-        $$('[data-collection-only]', gameForm).forEach((section) => {
-            section.hidden = desired;
-            $$('input, select', section).forEach((input) => { input.disabled = desired; });
-        });
-
+    // ---------- Editar partida ----------
+    function updateStatusHint() {
         const hint = document.getElementById('gaming-form-status-hint');
         const status = gameForm.elements.estado.value;
-        hint.hidden = desired || !STATUS_NOTES[status];
+        hint.hidden = !STATUS_NOTES[status];
         hint.textContent = STATUS_NOTES[status] || '';
     }
 
@@ -838,44 +1026,26 @@
         elements.fechaInicio.max = today;
         elements.fechaFin.max = today;
 
-        fillDatalist('gaming-platform-options', allGames().map((g) => g.plataforma));
-        fillDatalist('gaming-genre-options', allGames().map((g) => g.genero));
-
-        elements.titulo.value = game.titulo || '';
-        elements.plataforma.value = game.plataforma || '';
-        elements.genero.value = game.genero || '';
-        elements.idCategoria.value = String(game.idCategoria || '');
-        elements.estadoColeccion.value = game.estadoColeccion || 'COLECCION';
         elements.estado.value = statusKey(game);
         elements.progreso.value = game.progreso ?? '';
         elements.horasJugadas.value = game.horasJugadas ?? '';
         elements.calificacionPersonal.value = game.calificacionPersonal ?? '';
         elements.fechaInicio.value = game.fechaInicio || '';
         elements.fechaFin.value = game.fechaFin || '';
-        elements.imagenUrl.value = game.imagenUrl || '';
         document.getElementById('gaming-form-intro-product').textContent = game.titulo || '';
-
-        updateCoverPreview();
-        updateFormSections();
+        updateStatusHint();
     }
 
     function readForm() {
         const elements = gameForm.elements;
-        const optionalNumber = (input) => (input.disabled || input.value === '' ? null : Number(input.value));
-        const optionalDate = (input) => (input.disabled || !input.value ? null : input.value);
+        const optionalNumber = (input) => (input.value === '' ? null : Number(input.value));
         return {
-            idCategoria: Number(elements.idCategoria.value),
-            titulo: elements.titulo.value.trim(),
-            plataforma: elements.plataforma.value.trim(),
-            genero: elements.genero.value.trim() || null,
-            estadoColeccion: elements.estadoColeccion.value,
-            estado: elements.estado.disabled ? 'PENDIENTE' : elements.estado.value,
+            estado: elements.estado.value,
             progreso: optionalNumber(elements.progreso),
             horasJugadas: optionalNumber(elements.horasJugadas),
             calificacionPersonal: optionalNumber(elements.calificacionPersonal),
-            fechaInicio: optionalDate(elements.fechaInicio),
-            fechaFin: optionalDate(elements.fechaFin),
-            imagenUrl: elements.imagenUrl.value.trim() || null
+            fechaInicio: elements.fechaInicio.value || null,
+            fechaFin: elements.fechaFin.value || null
         };
     }
 
@@ -884,9 +1054,6 @@
             gameForm.reportValidity();
             return 'Revisa los campos marcados.';
         }
-        if (payload.imagenUrl && !(/^https?:\/\//i.test(payload.imagenUrl) || (payload.imagenUrl.startsWith('/') && !payload.imagenUrl.startsWith('//')))) {
-            return 'La portada debe ser una URL que empiece con http:// o https://.';
-        }
         if (payload.fechaInicio && payload.fechaFin && payload.fechaFin < payload.fechaInicio) {
             return 'La fecha de fin no puede ser anterior a la fecha de inicio.';
         }
@@ -894,14 +1061,14 @@
     }
 
     function openForm(game) {
-        if (!gameForm || !game) return;
+        if (!gameForm || !game || isDesired(game)) return;
         state.selectedId = game.idJuego;
         fillForm(game);
         setMode('edit');
         if (!gameModalElement.classList.contains('show')) {
             afterClosingModals(() => gameModal.show());
         }
-        setTimeout(() => gameForm.elements.titulo.focus(), 250);
+        setTimeout(() => gameForm.elements.estado.focus(), 250);
     }
 
     async function saveForm(button) {
@@ -916,14 +1083,14 @@
         showError(errorBox, '');
         setButtonBusy(button, true);
         try {
-            const result = await api(`/juegos/${state.selectedId}`, { method: 'PUT', body: payload });
+            const result = await api(`/juegos/${state.selectedId}/partida`, { method: 'PUT', body: payload });
             const game = applyMutation(result);
             if (game) {
                 state.selectedId = game.idJuego;
                 fillDetails(game);
             }
             setMode('details');
-            showSuccess({ message: result.message, stack: true });
+            showSuccess({ eyebrow: 'PARTIDA ACTUALIZADA', title: '¡Partida guardada!', message: result.message, glyph: 'bi-joystick', stack: true });
         } catch (error) {
             showError(errorBox, error.message);
         } finally {
@@ -982,26 +1149,6 @@
             acceptIcon: 'bi-check2',
             run: () => api(`/juegos/${game.idJuego}/estado`, { method: 'PATCH', body: { estado: nextStatus } }),
             success: (result) => ({ eyebrow: 'ESTADO ACTUALIZADO', title: '¡Partida actualizada!', message: result.message, stack: true })
-        });
-    }
-
-    function confirmDelete() {
-        const game = selectedGame();
-        if (!game) return;
-        openConfirm({
-            variant: 'danger',
-            icon: 'bi-trash3',
-            eyebrow: 'ACCIÓN PERMANENTE',
-            title: '¿Eliminar este juego?',
-            text: 'El registro se quitará definitivamente de tu Gaming Hub, junto con sus horas, avance y calificación.',
-            productLabel: 'VAS A ELIMINAR',
-            note: 'Esta acción no se puede deshacer.',
-            cancelLabel: 'Conservar juego',
-            acceptLabel: 'Eliminar definitivamente',
-            acceptIcon: 'bi-trash3',
-            run: () => api(`/juegos/${game.idJuego}`, { method: 'DELETE' }),
-            closeAfter: true,
-            success: (result) => ({ eyebrow: 'JUEGO ELIMINADO', title: 'Registro eliminado', message: result.message, glyph: 'bi-trash3' })
         });
     }
 
@@ -1397,13 +1544,20 @@
         openGame(card.dataset.gameId);
     });
 
+    document.getElementById('gaming-library-pager')?.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-page]');
+        if (button && !button.disabled) goToPage(Number(button.dataset.page));
+    });
+
     document.getElementById('gaming-search-input')?.addEventListener('input', (event) => {
         state.search = event.target.value;
+        state.page = 1;
         renderLibrary();
     });
 
     document.getElementById('gaming-status-filter')?.addEventListener('change', (event) => {
         state.statusFilter = event.target.value;
+        state.page = 1;
         renderLibrary();
     });
 
@@ -1425,9 +1579,6 @@
         switch (actionButton.dataset.action) {
             case 'edit':
                 openForm(selectedGame());
-                break;
-            case 'delete':
-                confirmDelete();
                 break;
             case 'acquire':
                 confirmAcquire();
@@ -1463,12 +1614,10 @@
             event.preventDefault();
             saveForm($('[data-action="save-form"]', gameModalElement));
         });
-        gameForm.elements.estadoColeccion.addEventListener('change', updateFormSections);
         gameForm.elements.estado.addEventListener('change', () => {
             if (gameForm.elements.estado.value === 'COMPLETADO') gameForm.elements.progreso.value = '100';
-            updateFormSections();
+            updateStatusHint();
         });
-        gameForm.elements.imagenUrl.addEventListener('input', updateCoverPreview);
     }
 
     gameModalElement.addEventListener('hidden.bs.modal', () => {

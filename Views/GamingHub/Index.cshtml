@@ -137,10 +137,11 @@
         </div>
 
         <div class="gaming-library-grid row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3" id="gaming-library-grid"></div>
+        <nav class="gaming-pager" id="gaming-library-pager" aria-label="Paginación de la biblioteca" hidden></nav>
     </section>
 
     <section class="gaming-feature-row gaming-feature-row--lower row g-3" id="gaming-hall">
-        <div class="col-12 col-lg-6"><article class="gaming-panel card gaming-hall">
+        <div class="col-12 col-xl-5"><article class="gaming-panel card gaming-hall">
             <div class="gaming-section-heading">
                 <div>
                     <span class="gaming-eyebrow">MIS FAVORITOS, MIS REGLAS</span>
@@ -148,20 +149,22 @@
                 </div>
                 <span class="gaming-hall__personal"><i class="bi bi-heart" aria-hidden="true"></i> TOP PERSONAL</span>
             </div>
+            <div class="gaming-podium" id="gaming-hall-podium" aria-label="Podio de tus juegos mejor calificados"></div>
             <div class="gaming-hall__list" id="gaming-hall-list"></div>
-            <p class="gaming-panel-note">Ordenado por tu calificación personal; en empate, gana el que más horas te acompañó.</p>
+            <p class="gaming-panel-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Según tu calificación personal; en empate gana el que más horas te acompañó.</p>
         </article></div>
 
-        <div class="col-12 col-lg-6"><article class="gaming-panel card gaming-milestones">
+        <div class="col-12 col-xl-7"><article class="gaming-panel card gaming-achievements">
             <div class="gaming-section-heading">
                 <div>
                     <span class="gaming-eyebrow">MOMENTOS QUE RECUERDO</span>
                     <h2>Logros personales</h2>
                 </div>
-                <i class="bi bi-stars gaming-profile__heading-icon" aria-hidden="true"></i>
+                <div class="gaming-achievements__score" id="gaming-achievements-score" aria-live="polite"></div>
             </div>
-            <div class="gaming-milestones__list" id="gaming-milestones-list"></div>
-            <p class="gaming-panel-note">Hitos personales, no trofeos conectados a una plataforma.</p>
+            <div class="gaming-achievements__next" id="gaming-achievements-next" aria-live="polite"></div>
+            <div class="gaming-achievements__grid" id="gaming-achievements-grid"></div>
+            <p class="gaming-panel-note"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Se actualizan solos con cada sesión, avance, cambio de estado o calificación que registres.</p>
         </article></div>
     </section>
 
@@ -328,54 +331,19 @@
 
                 @if (esAdmin)
                 {
-                    @* ---------- Formulario editar / registrar ---------- *@
+                    @* ---------- Editar partida (lo propio del Gaming Hub; la ficha del juego se edita en el catálogo) ---------- *@
                     <form id="gaming-game-form" class="gaming-dialog__form" data-panel="form" novalidate>
                         <div class="gaming-edit-intro">
-                            <span class="gaming-edit-intro__icon"><i class="bi bi-sliders2" aria-hidden="true" id="gaming-form-intro-icon"></i></span>
+                            <span class="gaming-edit-intro__icon"><i class="bi bi-joystick" aria-hidden="true"></i></span>
                             <div>
-                                <span class="gaming-edit-intro__eyebrow" id="gaming-form-intro-eyebrow">PERSONALIZA TU REGISTRO</span>
-                                <p id="gaming-form-intro-text">Actualiza los datos para que esta partida siga contando tu historia.</p>
+                                <span class="gaming-edit-intro__eyebrow">TU PARTIDA</span>
+                                <p>Ajusta cómo va tu aventura. Título, plataforma, categoría y portada se editan desde el catálogo.</p>
                             </div>
                             <span class="gaming-edit-intro__product" id="gaming-form-intro-product"></span>
                         </div>
 
                         <fieldset class="gaming-form-section">
-                            <legend><i class="bi bi-controller" aria-hidden="true"></i> DATOS DEL JUEGO</legend>
-                            <div class="gaming-form-grid">
-                                <label class="gaming-form-grid__wide">
-                                    <span class="gaming-field-label"><i class="bi bi-type" aria-hidden="true"></i>Título</span>
-                                    <input class="form-control" name="titulo" required maxlength="200" placeholder="Ej. The Witcher 3: Wild Hunt" autocomplete="off" />
-                                </label>
-                                <label>
-                                    <span class="gaming-field-label"><i class="bi bi-display" aria-hidden="true"></i>Plataforma</span>
-                                    <input class="form-control" name="plataforma" required maxlength="100" placeholder="Ej. PC, PlayStation 5" list="gaming-platform-options" autocomplete="off" />
-                                </label>
-                                <label>
-                                    <span class="gaming-field-label"><i class="bi bi-collection" aria-hidden="true"></i>Género <span class="gaming-field-label__optional">OPCIONAL</span></span>
-                                    <input class="form-control" name="genero" maxlength="100" placeholder="Ej. RPG, Aventura" list="gaming-genre-options" autocomplete="off" />
-                                </label>
-                                <label>
-                                    <span class="gaming-field-label"><i class="bi bi-grid" aria-hidden="true"></i>Categoría</span>
-                                    <select class="form-select" name="idCategoria" required>
-                                        <option value="">Selecciona una categoría</option>
-                                        @foreach (var categoria in Model.Categorias)
-                                        {
-                                            <option value="@categoria.IdCategoria">@categoria.Nombre</option>
-                                        }
-                                    </select>
-                                </label>
-                                <label>
-                                    <span class="gaming-field-label"><i class="bi bi-bookmark-star" aria-hidden="true"></i>Ubicación</span>
-                                    <select class="form-select" name="estadoColeccion" required>
-                                        <option value="COLECCION">Mi biblioteca (ya lo tengo)</option>
-                                        <option value="DESEADO">Próximas aventuras (lo quiero)</option>
-                                    </select>
-                                </label>
-                            </div>
-                        </fieldset>
-
-                        <fieldset class="gaming-form-section" data-collection-only>
-                            <legend><i class="bi bi-joystick" aria-hidden="true"></i> TU PARTIDA</legend>
+                            <legend><i class="bi bi-activity" aria-hidden="true"></i> ESTADO Y AVANCE</legend>
                             <div class="gaming-form-grid">
                                 <label>
                                     <span class="gaming-field-label"><i class="bi bi-activity" aria-hidden="true"></i>Estado</span>
@@ -398,6 +366,13 @@
                                     <span class="gaming-field-label"><i class="bi bi-star" aria-hidden="true"></i>Calificación <span class="gaming-field-label__optional">0 – 10</span></span>
                                     <input class="form-control" name="calificacionPersonal" type="number" min="0" max="10" step="0.5" inputmode="decimal" placeholder="Sin calificar" />
                                 </label>
+                            </div>
+                            <p class="gaming-form-hint" id="gaming-form-status-hint" hidden></p>
+                        </fieldset>
+
+                        <fieldset class="gaming-form-section">
+                            <legend><i class="bi bi-calendar-range" aria-hidden="true"></i> FECHAS DE JUEGO</legend>
+                            <div class="gaming-form-grid">
                                 <label>
                                     <span class="gaming-field-label"><i class="bi bi-calendar-event" aria-hidden="true"></i>Fecha de inicio</span>
                                     <input class="form-control" name="fechaInicio" type="date" />
@@ -407,30 +382,12 @@
                                     <input class="form-control" name="fechaFin" type="date" />
                                 </label>
                             </div>
-                            <p class="gaming-form-hint" id="gaming-form-status-hint" hidden></p>
                         </fieldset>
 
-                        <fieldset class="gaming-form-section">
-                            <legend><i class="bi bi-image" aria-hidden="true"></i> PORTADA <span class="gaming-field-label__optional">OPCIONAL</span></legend>
-                            <div class="gaming-cover-field">
-                                <div class="gaming-cover-field__preview" aria-hidden="true">
-                                    <img id="gaming-form-cover-preview" alt="" hidden />
-                                    <i class="bi bi-image" id="gaming-form-cover-placeholder"></i>
-                                </div>
-                                <label>
-                                    <span class="gaming-field-label"><i class="bi bi-link-45deg" aria-hidden="true"></i>URL de la imagen</span>
-                                    <input class="form-control" name="imagenUrl" type="text" maxlength="500" placeholder="https://..." autocomplete="off" />
-                                    <span class="gaming-form-hint">Pega el enlace de una portada (http o https). Déjalo vacío para usar el ícono.</span>
-                                </label>
-                            </div>
-                        </fieldset>
-
-                        <datalist id="gaming-platform-options"></datalist>
-                        <datalist id="gaming-genre-options"></datalist>
                         <div class="gaming-dialog__error" id="gaming-form-error" role="alert" hidden></div>
                     </form>
 
-                    @* ---------- Confirmación (estado, adquirido, eliminar) ---------- *@
+                    @* ---------- Confirmación (cambio de estado, adquirido) ---------- *@
                     <div class="gaming-confirm" id="gaming-confirm-panel" data-panel="confirm" data-variant="status">
                         <div class="gaming-confirm__heading">
                             <span class="gaming-confirm__icon"><i class="bi bi-arrow-repeat" aria-hidden="true" id="gaming-confirm-icon"></i></span>
@@ -465,11 +422,8 @@
                 @if (esAdmin)
                 {
                     <div class="gaming-dialog__actions" data-footer="details">
-                        <button type="button" class="btn gaming-icon-action gaming-icon-action--edit" data-action="edit" title="Editar juego" aria-label="Editar juego">
-                            <i class="bi bi-pencil" aria-hidden="true"></i>
-                        </button>
-                        <button type="button" class="btn gaming-icon-action gaming-icon-action--delete" data-action="delete" title="Eliminar juego" aria-label="Eliminar juego">
-                            <i class="bi bi-trash3" aria-hidden="true"></i>
+                        <button type="button" class="btn gaming-btn gaming-btn--primary" data-action="edit">
+                            <i class="bi bi-joystick" aria-hidden="true"></i> Editar partida
                         </button>
                         <button type="button" class="btn gaming-btn gaming-btn--success" data-action="acquire" hidden>
                             <i class="bi bi-bag-check-fill" aria-hidden="true"></i> Ya lo tengo
@@ -480,7 +434,7 @@
                         <button type="button" class="btn gaming-btn gaming-btn--primary" data-action="save-form">
                             <span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
                             <i class="bi bi-check2" aria-hidden="true"></i>
-                            <span id="gaming-form-save-label">Guardar cambios</span>
+                            <span>Guardar partida</span>
                         </button>
                     </div>
                 }

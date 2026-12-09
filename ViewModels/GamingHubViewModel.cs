@@ -22,7 +22,6 @@ public static class GamingHubEstados
 public class GamingHubPageViewModel
 {
     public GamingHubViewModel Dashboard { get; init; } = new();
-    public IReadOnlyList<GamingHubCategoriaDto> Categorias { get; init; } = [];
 }
 
 /// <summary>

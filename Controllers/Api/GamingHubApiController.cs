@@ -83,17 +83,6 @@ public sealed class GamingHubApiController : ControllerBase
     }
 
     /// <summary>
-    /// Lista las categorías disponibles para clasificar los juegos.
-    /// </summary>
-    /// <response code="200">Categorías ordenadas por nombre.</response>
-    /// <response code="401">No hay una sesión iniciada.</response>
-    [HttpGet("categorias")]
-    [ProducesResponseType(typeof(IReadOnlyList<GamingHubCategoriaDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<IReadOnlyList<GamingHubCategoriaDto>>> GetCategorias(CancellationToken cancellationToken)
-        => Ok(await _gamingHub.GetCategoriasAsync(cancellationToken));
-
-    /// <summary>
     /// Lista los juegos del usuario, con filtros opcionales.
     /// </summary>
     /// <param name="estado">PENDIENTE, JUGANDO, COMPLETADO o ABANDONADO.</param>
@@ -181,18 +170,19 @@ public sealed class GamingHubApiController : ControllerBase
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Edita la ficha completa de un juego: datos, estado, avance, horas, calificación, fechas y portada. Solo ADMIN.
+    /// Actualiza la partida de un juego de tu biblioteca: estado, progreso, horas, calificación y fechas. Solo ADMIN.
+    /// La ficha del juego (título, plataforma, categoría, portada) y su eliminación se gestionan en /api/catalogo.
     /// </summary>
     /// <param name="id">Identificador del juego.</param>
-    /// <param name="request">Ficha completa del juego.</param>
+    /// <param name="request">Datos de la partida.</param>
     /// <param name="csrfToken">Token obtenido en GET /api/gaming-hub/antiforgery.</param>
     /// <param name="cancellationToken">Cancelación de la petición.</param>
-    /// <response code="200">Juego actualizado.</response>
-    /// <response code="400">Datos inválidos, fechas incoherentes o título duplicado.</response>
+    /// <response code="200">Partida actualizada.</response>
+    /// <response code="400">Datos inválidos, fechas incoherentes o el juego está en próximas aventuras.</response>
     /// <response code="401">No hay una sesión iniciada.</response>
     /// <response code="403">El usuario no tiene rol ADMIN.</response>
     /// <response code="404">El juego no existe o no pertenece al usuario.</response>
-    [HttpPut("juegos/{id:int}")]
+    [HttpPut("juegos/{id:int}/partida")]
     [Authorize(Roles = AdminRole)]
     [ValidateAntiForgeryToken]
     [Consumes("application/json")]
@@ -201,14 +191,14 @@ public sealed class GamingHubApiController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status404NotFound)]
-    public Task<ActionResult<GamingHubMutationResponseDto>> ActualizarJuego(
+    public Task<ActionResult<GamingHubMutationResponseDto>> ActualizarPartida(
         int id,
-        [FromBody] GamingHubJuegoGuardarDto request,
+        [FromBody] GamingHubPartidaDto request,
         [FromHeader(Name = "X-CSRF-TOKEN")] string? csrfToken,
         CancellationToken cancellationToken)
         => RunMutationAsync(
-            userId => _gamingHub.ActualizarAsync(userId, id, request, cancellationToken),
-            "No se pudo actualizar el juego",
+            userId => _gamingHub.ActualizarPartidaAsync(userId, id, request, cancellationToken),
+            "No se pudo actualizar la partida",
             cancellationToken);
 
     /// <summary>
@@ -328,32 +318,6 @@ public sealed class GamingHubApiController : ControllerBase
         => RunMutationAsync(
             userId => _gamingHub.QuickLogAsync(userId, id, request, cancellationToken),
             "No se pudo registrar el avance",
-            cancellationToken);
-
-    /// <summary>
-    /// Elimina definitivamente un juego del Gaming Hub. Solo ADMIN.
-    /// </summary>
-    /// <param name="id">Identificador del juego.</param>
-    /// <param name="csrfToken">Token obtenido en GET /api/gaming-hub/antiforgery.</param>
-    /// <param name="cancellationToken">Cancelación de la petición.</param>
-    /// <response code="200">Juego eliminado.</response>
-    /// <response code="401">No hay una sesión iniciada.</response>
-    /// <response code="403">El usuario no tiene rol ADMIN.</response>
-    /// <response code="404">El juego no existe o no pertenece al usuario.</response>
-    [HttpDelete("juegos/{id:int}")]
-    [Authorize(Roles = AdminRole)]
-    [ValidateAntiForgeryToken]
-    [ProducesResponseType(typeof(GamingHubMutationResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status404NotFound)]
-    public Task<ActionResult<GamingHubMutationResponseDto>> EliminarJuego(
-        int id,
-        [FromHeader(Name = "X-CSRF-TOKEN")] string? csrfToken,
-        CancellationToken cancellationToken)
-        => RunMutationAsync(
-            userId => _gamingHub.EliminarAsync(userId, id, cancellationToken),
-            "No se pudo eliminar el juego",
             cancellationToken);
 
     // ------------------------------------------------------------------

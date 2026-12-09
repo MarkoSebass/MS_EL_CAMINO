@@ -59,21 +59,14 @@ public sealed class GamingHubService : IGamingHubService
         return pendientes.Count == 0 ? null : pendientes[Random.Shared.Next(pendientes.Count)];
     }
 
-    public async Task<IReadOnlyList<GamingHubCategoriaDto>> GetCategoriasAsync(CancellationToken cancellationToken)
-        => await _context.Categorias
-            .AsNoTracking()
-            .OrderBy(c => c.Nombre)
-            .Select(c => new GamingHubCategoriaDto { IdCategoria = c.IdCategoria, Nombre = c.Nombre })
-            .ToListAsync(cancellationToken);
-
     // ------------------------------------------------------------------
     // Escritura
     // ------------------------------------------------------------------
 
-    public async Task<GamingHubOperacion> ActualizarAsync(
+    public async Task<GamingHubOperacion> ActualizarPartidaAsync(
         int userId,
         int idJuego,
-        GamingHubJuegoGuardarDto request,
+        GamingHubPartidaDto request,
         CancellationToken cancellationToken)
     {
         var juego = await FindOwnedAsync(userId, idJuego, cancellationToken);
@@ -82,25 +75,35 @@ public sealed class GamingHubService : IGamingHubService
             return NoEncontrado();
         }
 
-        if (juego.IdCategoria != request.IdCategoria && !await CategoryExistsAsync(request.IdCategoria, cancellationToken))
+        if (IsDesired(juego))
         {
-            return Invalido("La categoría seleccionada no existe.");
+            return Invalido("Este juego está en tus próximas aventuras. Márcalo como adquirido antes de registrar tu partida.");
         }
 
-        var duplicado = await FindDuplicateAsync(userId, request.Titulo.Trim(), request.Plataforma.Trim(), idJuego, cancellationToken);
-        if (duplicado is not null)
+        var today = Today();
+        if (request.FechaInicio > today || request.FechaFin > today)
         {
-            return Invalido($"Ya tienes «{duplicado.Titulo}» registrado en {duplicado.Plataforma}.");
+            return Invalido("Las fechas de inicio y fin no pueden estar en el futuro.");
         }
 
-        var error = ApplyEditableFields(juego, request, Today());
-        if (error is not null)
+        if (request.FechaInicio.HasValue && request.FechaFin.HasValue && request.FechaFin < request.FechaInicio)
         {
-            return Invalido(error);
+            return Invalido("La fecha de fin no puede ser anterior a la fecha de inicio.");
         }
+
+        var estado = NormalizeStatus(request.Estado).Key;
+        juego.Estado = estado;
+        juego.Progreso = Math.Clamp(request.Progreso ?? 0, 0, 100);
+        juego.HorasJugadas = Math.Round(Math.Max(0m, request.HorasJugadas ?? 0m), 2);
+        juego.CalificacionPersonal = request.CalificacionPersonal.HasValue
+            ? Math.Round(Math.Clamp(request.CalificacionPersonal.Value, 0m, 10m), 1)
+            : null;
+        juego.FechaInicio = request.FechaInicio;
+        juego.FechaFin = request.FechaFin;
+        ApplyStatusRules(juego, estado, today);
 
         await _context.SaveChangesAsync(cancellationToken);
-        return new GamingHubOperacion(GamingHubResultado.Ok, $"«{juego.Titulo}» se actualizó correctamente.", juego.IdJuego);
+        return new GamingHubOperacion(GamingHubResultado.Ok, $"Tu partida de «{juego.Titulo}» se actualizó correctamente.", juego.IdJuego);
     }
 
     public async Task<GamingHubOperacion> CambiarEstadoAsync(int userId, int idJuego, string estado, CancellationToken cancellationToken)
@@ -204,77 +207,9 @@ public sealed class GamingHubService : IGamingHubService
         return new GamingHubOperacion(GamingHubResultado.Ok, $"Avance registrado en «{juego.Titulo}».", juego.IdJuego);
     }
 
-    public async Task<GamingHubOperacion> EliminarAsync(int userId, int idJuego, CancellationToken cancellationToken)
-    {
-        var query = _context.Juegos.Where(j => j.IdJuego == idJuego && j.IdUsuario == userId);
-        var titulo = await query.Select(j => j.Titulo).FirstOrDefaultAsync(cancellationToken);
-        if (titulo is null)
-        {
-            return NoEncontrado();
-        }
-
-        await query.ExecuteDeleteAsync(cancellationToken);
-        return new GamingHubOperacion(GamingHubResultado.Ok, $"«{titulo}» se eliminó de tu Gaming Hub.", idJuego);
-    }
-
     // ------------------------------------------------------------------
     // Reglas de negocio
     // ------------------------------------------------------------------
-
-    private static string? ApplyEditableFields(Juego juego, GamingHubJuegoGuardarDto request, DateOnly today)
-    {
-        var imagenUrl = NormalizeOptional(request.ImagenUrl);
-        if (imagenUrl is not null && SafeImageUrl(imagenUrl) is null)
-        {
-            return "La portada debe ser una URL http(s) o una ruta que empiece con \"/\".";
-        }
-
-        var esDeseado = NormalizeCollectionStatus(request.EstadoColeccion) == GamingHubEstados.Deseado;
-        if (!esDeseado)
-        {
-            if (request.FechaInicio > today || request.FechaFin > today)
-            {
-                return "Las fechas de inicio y fin no pueden estar en el futuro.";
-            }
-
-            if (request.FechaInicio.HasValue && request.FechaFin.HasValue && request.FechaFin < request.FechaInicio)
-            {
-                return "La fecha de fin no puede ser anterior a la fecha de inicio.";
-            }
-        }
-
-        juego.IdCategoria = request.IdCategoria;
-        juego.Titulo = request.Titulo.Trim();
-        juego.Plataforma = request.Plataforma.Trim();
-        juego.Genero = NormalizeOptional(request.Genero);
-        juego.ImagenUrl = imagenUrl;
-
-        if (esDeseado)
-        {
-            // Un juego deseado todavía no forma parte del recorrido: sin avance ni fechas de juego.
-            juego.EstadoColeccion = GamingHubEstados.Deseado;
-            juego.Estado = GamingHubEstados.Pendiente;
-            juego.Progreso = 0;
-            juego.HorasJugadas = 0m;
-            juego.CalificacionPersonal = null;
-            juego.FechaInicio = null;
-            juego.FechaFin = null;
-            return null;
-        }
-
-        var estado = NormalizeStatus(request.Estado).Key;
-        juego.EstadoColeccion = GamingHubEstados.Coleccion;
-        juego.Estado = estado;
-        juego.Progreso = Math.Clamp(request.Progreso ?? 0, 0, 100);
-        juego.HorasJugadas = Math.Round(Math.Max(0m, request.HorasJugadas ?? 0m), 2);
-        juego.CalificacionPersonal = request.CalificacionPersonal.HasValue
-            ? Math.Round(Math.Clamp(request.CalificacionPersonal.Value, 0m, 10m), 1)
-            : null;
-        juego.FechaInicio = request.FechaInicio;
-        juego.FechaFin = request.FechaFin;
-        ApplyStatusRules(juego, estado, today);
-        return null;
-    }
 
     /// <summary>
     /// COMPLETADO deja el progreso al 100 % y registra la fecha de fin; JUGANDO registra la fecha de inicio.
@@ -491,27 +426,6 @@ public sealed class GamingHubService : IGamingHubService
     private Task<Juego?> FindOwnedAsync(int userId, int idJuego, CancellationToken cancellationToken)
         => _context.Juegos.FirstOrDefaultAsync(j => j.IdJuego == idJuego && j.IdUsuario == userId, cancellationToken);
 
-    private Task<bool> CategoryExistsAsync(int idCategoria, CancellationToken cancellationToken)
-        => _context.Categorias.AsNoTracking().AnyAsync(c => c.IdCategoria == idCategoria, cancellationToken);
-
-    private Task<Juego?> FindDuplicateAsync(
-        int userId,
-        string titulo,
-        string plataforma,
-        int? excludeId,
-        CancellationToken cancellationToken)
-    {
-        var tituloNormalizado = titulo.ToLower();
-        var plataformaNormalizada = plataforma.ToLower();
-        return _context.Juegos
-            .AsNoTracking()
-            .Where(j => j.IdUsuario == userId
-                && (excludeId == null || j.IdJuego != excludeId)
-                && j.Titulo.Trim().ToLower() == tituloNormalizado
-                && j.Plataforma.Trim().ToLower() == plataformaNormalizada)
-            .FirstOrDefaultAsync(cancellationToken);
-    }
-
     private static bool IsDesired(Juego juego) => NormalizeCollectionStatus(juego.EstadoColeccion) == GamingHubEstados.Deseado;
 
     private static GamingHubOperacion Invalido(string mensaje) => new(GamingHubResultado.Invalido, mensaje);
@@ -540,7 +454,6 @@ public sealed class GamingHubService : IGamingHubService
         };
     }
 
-    private static string? NormalizeOptional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>
     /// Acepta URLs http(s) absolutas o rutas internas ("/uploads/..."); descarta cualquier otro esquema.
