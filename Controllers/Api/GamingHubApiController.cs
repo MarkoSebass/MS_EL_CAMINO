@@ -181,35 +181,6 @@ public sealed class GamingHubApiController : ControllerBase
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Registra un juego en la biblioteca (COLECCION) o en las próximas aventuras (DESEADO). Solo ADMIN.
-    /// </summary>
-    /// <param name="request">Datos del juego.</param>
-    /// <param name="csrfToken">Token obtenido en GET /api/gaming-hub/antiforgery.</param>
-    /// <param name="cancellationToken">Cancelación de la petición.</param>
-    /// <response code="200">El juego ya estaba registrado en esa plataforma; no se creó un duplicado.</response>
-    /// <response code="201">Juego registrado.</response>
-    /// <response code="400">Datos inválidos, categoría inexistente o token antifalsificación ausente.</response>
-    /// <response code="401">No hay una sesión iniciada.</response>
-    /// <response code="403">El usuario no tiene rol ADMIN.</response>
-    [HttpPost("juegos")]
-    [Authorize(Roles = AdminRole)]
-    [ValidateAntiForgeryToken]
-    [Consumes("application/json")]
-    [ProducesResponseType(typeof(GamingHubMutationResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(GamingHubMutationResponseDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(typeof(GamingHubErrorDto), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public Task<ActionResult<GamingHubMutationResponseDto>> CrearJuego(
-        [FromBody] GamingHubJuegoGuardarDto request,
-        [FromHeader(Name = "X-CSRF-TOKEN")] string? csrfToken,
-        CancellationToken cancellationToken)
-        => RunMutationAsync(
-            userId => _gamingHub.CrearAsync(userId, request, cancellationToken),
-            "No se pudo registrar el juego",
-            cancellationToken);
-
-    /// <summary>
     /// Edita la ficha completa de un juego: datos, estado, avance, horas, calificación, fechas y portada. Solo ADMIN.
     /// </summary>
     /// <param name="id">Identificador del juego.</param>
@@ -429,15 +400,12 @@ public sealed class GamingHubApiController : ControllerBase
         var body = new GamingHubMutationResponseDto
         {
             Success = true,
-            AlreadyRegistered = resultado.Resultado == GamingHubResultado.YaExiste,
             Message = resultado.Mensaje,
             Juego = juego,
             Dashboard = dashboard
         };
 
-        return resultado.Resultado == GamingHubResultado.Creado
-            ? CreatedAtAction(nameof(GetJuego), new { id = resultado.IdJuego }, body)
-            : Ok(body);
+        return Ok(body);
     }
 
     private bool TryGetViewer(out GamingHubViewer viewer)

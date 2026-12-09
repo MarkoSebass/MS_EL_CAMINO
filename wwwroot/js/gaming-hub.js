@@ -31,7 +31,6 @@
         statusFilter: 'TODOS',
         selectedId: null,
         mode: 'details',
-        formMode: 'edit',
         confirm: null,
         session: null,
         sessionTimer: null,
@@ -231,6 +230,7 @@
         renderLibrary();
         renderHall();
         renderMilestones();
+        renderUniverses();
         renderFuture();
     }
 
@@ -508,30 +508,140 @@
         }));
     }
 
+    /** Portada generada para juegos sin imagen: iniciales del título y un tono derivado del nombre. */
+    function posterArt(game) {
+        const art = el('span', 'gaming-poster__art');
+        art.setAttribute('aria-hidden', 'true');
+        let hash = 0;
+        for (const char of game.titulo || '') hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+        art.style.setProperty('--poster-hue', String(hash % 360));
+        const initials = (game.titulo || '?').split(/[\s:\-–]+/).filter(Boolean).slice(0, 3).map((word) => word[0]).join('').toUpperCase();
+        art.appendChild(el('span', 'gaming-poster__monogram', initials));
+        if (game.imagenUrl) {
+            const img = document.createElement('img');
+            img.src = game.imagenUrl;
+            img.alt = '';
+            img.loading = 'lazy';
+            img.addEventListener('error', () => { img.hidden = true; }, { once: true });
+            art.appendChild(img);
+        }
+        return art;
+    }
+
     function renderFuture() {
-        const grid = document.getElementById('gaming-future-grid');
+        const shelf = document.getElementById('gaming-future-grid');
         const counter = document.getElementById('gaming-future-count');
         const wishes = state.data.proximasAventuras || [];
         if (counter) counter.textContent = wishes.length ? `${wishes.length} EN LA LISTA` : 'EN EL HORIZONTE';
-        if (!grid || !wishes.length) return;
+        if (!shelf) return;
 
-        grid.replaceChildren(...wishes.map((game, index) => {
-            const col = el('div', 'col');
-            const card = el('article', 'gaming-upcoming__card');
+        if (!wishes.length) {
+            const empty = el('div', 'gaming-upcoming__empty');
+            const badge = el('span');
+            badge.appendChild(icon('bi-stars'));
+            empty.append(
+                badge,
+                el('h3', null, 'Tu lista de deseos está vacía.'),
+                el('p', null, 'Los juegos que marques como deseados (ubicación «Próximas aventuras») aparecerán aquí, listos para cuando llegue su momento.')
+            );
+            shelf.replaceChildren(empty);
+            return;
+        }
+
+        shelf.replaceChildren(...wishes.map((game, index) => {
+            const card = el('article', 'gaming-poster');
             card.tabIndex = 0;
             card.setAttribute('role', 'button');
             card.dataset.gameId = game.idJuego;
             card.setAttribute('aria-label', `Ver ficha de ${game.titulo}`);
-            card.appendChild(el('span', null, `${String(index + 1).padStart(2, '0')} / ${(game.genero || game.plataforma || 'AVENTURA').toUpperCase()}`));
-            if (game.imagenUrl) {
-                card.appendChild(coverNode(game, 'gaming-upcoming__cover'));
+
+            const cover = el('div', 'gaming-poster__cover');
+            cover.appendChild(posterArt(game));
+            cover.appendChild(el('span', 'gaming-poster__index', String(index + 1).padStart(2, '0')));
+            cover.appendChild(el('span', 'gaming-poster__platform', game.plataforma || 'Por definir'));
+
+            const body = el('div', 'gaming-poster__body');
+            body.append(
+                el('span', 'gaming-poster__genre', game.genero || 'Aventura'),
+                el('h3', 'gaming-poster__title', game.titulo)
+            );
+            if (isAdmin) {
+                const acquire = el('button', 'gaming-poster__action');
+                acquire.type = 'button';
+                acquire.dataset.action = 'acquire-wish';
+                acquire.dataset.wishId = game.idJuego;
+                acquire.append(icon('bi-bag-check'), document.createTextNode('Ya lo tengo'));
+                body.appendChild(acquire);
             } else {
-                card.appendChild(icon('bi-stars'));
+                body.appendChild(el('span', 'gaming-poster__hint', 'En la lista de deseos'));
             }
-            card.append(el('h3', null, game.titulo), el('p', null, game.plataforma));
-            col.appendChild(card);
-            return col;
+
+            card.append(cover, body);
+            return card;
         }));
+    }
+
+    const normalizeText = (value) => (value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
+
+    function universeGames(card, source = state.data.biblioteca) {
+        const keywords = (card.dataset.keywords || '').split('|').map(normalizeText).filter(Boolean);
+        return (source || []).filter((game) => keywords.some((keyword) => normalizeText(game.titulo).includes(keyword)));
+    }
+
+    function renderUniverses() {
+        $$('[data-universe]', root).forEach((card) => {
+            const games = universeGames(card);
+            const stats = card.querySelector('[data-universe-stats]');
+            const art = card.querySelector('.gaming-universe-card__art');
+            const cover = games.find((game) => game.imagenUrl);
+            card.classList.toggle('has-games', games.length > 0);
+            card.classList.toggle('has-cover', Boolean(cover));
+            if (art) art.style.backgroundImage = cover ? `url("${encodeURI(cover.imagenUrl)}")` : '';
+
+            if (!stats) return;
+            const wishes = universeGames(card, state.data.proximasAventuras);
+            const wishPill = wishes.length
+                ? el('span', 'gaming-universe-card__pill gaming-universe-card__pill--wish', `${wishes.length} en deseos`)
+                : null;
+            if (!games.length) {
+                stats.replaceChildren(...[el('span', 'gaming-universe-card__pill gaming-universe-card__pill--muted', 'Por explorar'), wishPill].filter(Boolean));
+                return;
+            }
+            const hours = games.reduce((total, game) => total + number(game.horasJugadas), 0);
+            const completed = games.filter((game) => statusKey(game) === 'COMPLETADO').length;
+            stats.replaceChildren(
+                el('span', 'gaming-universe-card__pill', `${games.length} ${games.length === 1 ? 'juego' : 'juegos'}`),
+                el('span', 'gaming-universe-card__pill', formatHours(hours)),
+                el('span', 'gaming-universe-card__pill', `${completed} ${completed === 1 ? 'completado' : 'completados'}`),
+                ...(wishPill ? [wishPill] : [])
+            );
+        });
+    }
+
+    function openUniverse(card) {
+        const games = universeGames(card);
+        const wishes = universeGames(card, state.data.proximasAventuras);
+        if (!games.length && wishes.length) {
+            openGame(wishes[0].idJuego);
+            return;
+        }
+        if (!games.length) {
+            showToast(`Aún no tienes juegos de ${card.dataset.universe} en tu biblioteca.`, 'info');
+            return;
+        }
+        if (games.length === 1) {
+            openGame(games[0].idJuego);
+            return;
+        }
+        const keyword = (card.dataset.keywords || '').split('|')[0];
+        const search = document.getElementById('gaming-search-input');
+        const filter = document.getElementById('gaming-status-filter');
+        state.search = keyword;
+        state.statusFilter = 'TODOS';
+        if (search) search.value = keyword;
+        if (filter) filter.value = 'TODOS';
+        renderLibrary();
+        document.getElementById('gaming-library')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     // ======================================================================
@@ -576,15 +686,14 @@
     const MODE_LABELS = {
         details: ['bi-controller', 'FICHA DEL JUEGO / TU RECORRIDO'],
         edit: ['bi-pencil-square', 'EDICIÓN / AJUSTA LOS DETALLES'],
-        create: ['bi-plus-circle', 'NUEVO REGISTRO / SUMA A TU CAMINO'],
         confirm: ['bi-shield-check', 'CONFIRMACIÓN / REVISA ANTES DE CONTINUAR']
     };
 
     function setMode(mode) {
         state.mode = mode;
         gameModalElement.dataset.mode = mode;
-        const panelFor = { details: 'details', edit: 'form', create: 'form', confirm: 'confirm' }[mode];
-        const footerFor = { details: 'details', edit: 'form', create: 'form', confirm: 'none' }[mode];
+        const panelFor = { details: 'details', edit: 'form', confirm: 'confirm' }[mode];
+        const footerFor = { details: 'details', edit: 'form', confirm: 'none' }[mode];
         $$('[data-panel]', gameModalElement).forEach((node) => { node.hidden = node.dataset.panel !== panelFor; });
         $$('[data-footer]', gameModalElement).forEach((node) => { node.hidden = node.dataset.footer !== footerFor; });
         $('.gaming-dialog__footer', gameModalElement).hidden = footerFor === 'none';
@@ -596,17 +705,12 @@
         const game = selectedGame();
         const title = document.getElementById('gaming-game-title');
         const subtitle = document.getElementById('gaming-game-subtitle');
-        if (mode === 'create') {
-            title.textContent = gameForm?.elements.estadoColeccion.value === 'DESEADO' ? 'Agrega una próxima aventura' : 'Registra un nuevo juego';
-            subtitle.textContent = 'Completa la ficha; solo el título, la plataforma y la categoría son obligatorios.';
-        } else {
-            title.textContent = game?.titulo || '';
-            subtitle.textContent = mode === 'edit'
-                ? 'Los cambios se aplicarán a esta partida de tu historia.'
-                : mode === 'confirm'
-                    ? 'Revisa el juego antes de confirmar esta acción.'
-                    : isDesired(game) ? 'Una historia que espera su momento.' : 'Una partida, una parte de tu recorrido.';
-        }
+        title.textContent = game?.titulo || '';
+        subtitle.textContent = mode === 'edit'
+            ? 'Los cambios se aplicarán a esta partida de tu historia.'
+            : mode === 'confirm'
+                ? 'Revisa el juego antes de confirmar esta acción.'
+                : isDesired(game) ? 'Una historia que espera su momento.' : 'Una partida, una parte de tu recorrido.';
 
         showError(document.getElementById('gaming-detail-error'), '');
         showError(document.getElementById('gaming-form-error'), '');
@@ -725,10 +829,9 @@
         const status = gameForm.elements.estado.value;
         hint.hidden = desired || !STATUS_NOTES[status];
         hint.textContent = STATUS_NOTES[status] || '';
-        if (state.mode === 'create') setMode('create');
     }
 
-    function fillForm(game, collection = 'COLECCION') {
+    function fillForm(game) {
         gameForm.reset();
         const elements = gameForm.elements;
         const today = todayIso();
@@ -738,36 +841,19 @@
         fillDatalist('gaming-platform-options', allGames().map((g) => g.plataforma));
         fillDatalist('gaming-genre-options', allGames().map((g) => g.genero));
 
-        if (game) {
-            elements.titulo.value = game.titulo || '';
-            elements.plataforma.value = game.plataforma || '';
-            elements.genero.value = game.genero || '';
-            elements.idCategoria.value = String(game.idCategoria || '');
-            elements.estadoColeccion.value = game.estadoColeccion || 'COLECCION';
-            elements.estado.value = statusKey(game);
-            elements.progreso.value = game.progreso ?? '';
-            elements.horasJugadas.value = game.horasJugadas ?? '';
-            elements.calificacionPersonal.value = game.calificacionPersonal ?? '';
-            elements.fechaInicio.value = game.fechaInicio || '';
-            elements.fechaFin.value = game.fechaFin || '';
-            elements.imagenUrl.value = game.imagenUrl || '';
-        } else {
-            elements.estadoColeccion.value = collection;
-            elements.estado.value = 'PENDIENTE';
-            const gameCategory = $$('option', elements.idCategoria).find((option) => /juego/i.test(option.textContent));
-            if (gameCategory) elements.idCategoria.value = gameCategory.value;
-        }
-
-        const creating = !game;
-        document.getElementById('gaming-form-intro-icon').className = `bi ${creating ? 'bi-plus-circle' : 'bi-sliders2'}`;
-        document.getElementById('gaming-form-intro-eyebrow').textContent = creating ? 'NUEVO JUEGO' : 'PERSONALIZA TU REGISTRO';
-        document.getElementById('gaming-form-intro-text').textContent = creating
-            ? 'Cada juego que registras se convierte en una etapa de tu recorrido.'
-            : 'Actualiza los datos para que esta partida siga contando tu historia.';
-        const product = document.getElementById('gaming-form-intro-product');
-        product.textContent = game?.titulo || '';
-        product.hidden = !game;
-        document.getElementById('gaming-form-save-label').textContent = creating ? 'Registrar juego' : 'Guardar cambios';
+        elements.titulo.value = game.titulo || '';
+        elements.plataforma.value = game.plataforma || '';
+        elements.genero.value = game.genero || '';
+        elements.idCategoria.value = String(game.idCategoria || '');
+        elements.estadoColeccion.value = game.estadoColeccion || 'COLECCION';
+        elements.estado.value = statusKey(game);
+        elements.progreso.value = game.progreso ?? '';
+        elements.horasJugadas.value = game.horasJugadas ?? '';
+        elements.calificacionPersonal.value = game.calificacionPersonal ?? '';
+        elements.fechaInicio.value = game.fechaInicio || '';
+        elements.fechaFin.value = game.fechaFin || '';
+        elements.imagenUrl.value = game.imagenUrl || '';
+        document.getElementById('gaming-form-intro-product').textContent = game.titulo || '';
 
         updateCoverPreview();
         updateFormSections();
@@ -807,12 +893,11 @@
         return null;
     }
 
-    function openForm(game, collection) {
-        if (!gameForm) return;
-        state.formMode = game ? 'edit' : 'create';
-        if (game) state.selectedId = game.idJuego;
-        fillForm(game, collection);
-        setMode(game ? 'edit' : 'create');
+    function openForm(game) {
+        if (!gameForm || !game) return;
+        state.selectedId = game.idJuego;
+        fillForm(game);
+        setMode('edit');
         if (!gameModalElement.classList.contains('show')) {
             afterClosingModals(() => gameModal.show());
         }
@@ -830,22 +915,15 @@
 
         showError(errorBox, '');
         setButtonBusy(button, true);
-        const creating = state.formMode === 'create';
         try {
-            const result = creating
-                ? await api('/juegos', { method: 'POST', body: payload })
-                : await api(`/juegos/${state.selectedId}`, { method: 'PUT', body: payload });
+            const result = await api(`/juegos/${state.selectedId}`, { method: 'PUT', body: payload });
             const game = applyMutation(result);
             if (game) {
                 state.selectedId = game.idJuego;
                 fillDetails(game);
             }
             setMode('details');
-            showSuccess(result.alreadyRegistered
-                ? { eyebrow: 'SIN DUPLICADOS', title: 'Ya estaba en tu Gaming Hub', message: result.message, glyph: 'bi-info-lg', stack: true }
-                : creating
-                    ? { eyebrow: 'JUEGO REGISTRADO', title: '¡Nuevo juego en tu camino!', message: result.message, glyph: 'bi-plus-lg', stack: true }
-                    : { message: result.message, stack: true });
+            showSuccess({ message: result.message, stack: true });
         } catch (error) {
             showError(errorBox, error.message);
         } finally {
@@ -1270,9 +1348,13 @@
                 case 'roulette':
                     openRoulette();
                     return;
-                case 'create':
-                    openForm(null, actionButton.dataset.collection || 'COLECCION');
+                case 'acquire-wish': {
+                    const wish = findGame(actionButton.dataset.wishId);
+                    if (!wish) return;
+                    openGame(wish.idJuego);
+                    confirmAcquire();
                     return;
+                }
                 case 'start-session':
                     startSession(findGame(actionButton.dataset.sessionGame));
                     return;
@@ -1288,6 +1370,12 @@
             }
         }
 
+        const universe = event.target.closest('[data-universe]');
+        if (universe && root.contains(universe)) {
+            openUniverse(universe);
+            return;
+        }
+
         const gameTrigger = event.target.closest('[data-game-id]');
         if (gameTrigger && root.contains(gameTrigger)) {
             openGame(gameTrigger.dataset.gameId);
@@ -1296,6 +1384,13 @@
 
     root.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
+        if (event.target.closest('button')) return;
+        const universe = event.target.closest('[role="button"][data-universe]');
+        if (universe) {
+            event.preventDefault();
+            openUniverse(universe);
+            return;
+        }
         const card = event.target.closest('[role="button"][data-game-id]');
         if (!card) return;
         event.preventDefault();
@@ -1341,7 +1436,7 @@
                 startSession(selectedGame());
                 break;
             case 'cancel-form':
-                if (state.formMode === 'edit' && selectedGame()) {
+                if (selectedGame()) {
                     fillDetails(selectedGame());
                     setMode('details');
                 } else {

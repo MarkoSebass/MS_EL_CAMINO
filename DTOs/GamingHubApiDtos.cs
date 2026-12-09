@@ -4,7 +4,7 @@ using MS_EL_CAMINO.ViewModels;
 namespace MS_EL_CAMINO.DTOs;
 
 /// <summary>
-/// Datos para registrar o editar un videojuego del Gaming Hub.
+/// Datos para editar la ficha de un videojuego del Gaming Hub. Los juegos se registran desde el catálogo.
 /// </summary>
 public sealed class GamingHubJuegoGuardarDto
 {
@@ -120,9 +120,6 @@ public sealed class GamingHubCategoriaDto
 public sealed class GamingHubMutationResponseDto
 {
     public bool Success { get; init; } = true;
-
-    /// <summary>true si el juego ya existía y no se creó un duplicado.</summary>
-    public bool AlreadyRegistered { get; init; }
 
     public string Message { get; init; } = string.Empty;
 

@@ -11,8 +11,6 @@ public sealed record GamingHubViewer(int UserId, string Usuario, bool EsAdmin);
 public enum GamingHubResultado
 {
     Ok,
-    Creado,
-    YaExiste,
     NoEncontrado,
     Invalido
 }
@@ -22,7 +20,7 @@ public enum GamingHubResultado
 /// </summary>
 public sealed record GamingHubOperacion(GamingHubResultado Resultado, string Mensaje, int? IdJuego = null)
 {
-    public bool Exitosa => Resultado is GamingHubResultado.Ok or GamingHubResultado.Creado or GamingHubResultado.YaExiste;
+    public bool Exitosa => Resultado is GamingHubResultado.Ok;
 }
 
 /// <summary>
@@ -36,7 +34,6 @@ public interface IGamingHubService
     Task<GamingHubGameViewModel?> GetJuegoAleatorioPendienteAsync(int userId, CancellationToken cancellationToken);
     Task<IReadOnlyList<GamingHubCategoriaDto>> GetCategoriasAsync(CancellationToken cancellationToken);
 
-    Task<GamingHubOperacion> CrearAsync(int userId, GamingHubJuegoGuardarDto request, CancellationToken cancellationToken);
     Task<GamingHubOperacion> ActualizarAsync(int userId, int idJuego, GamingHubJuegoGuardarDto request, CancellationToken cancellationToken);
     Task<GamingHubOperacion> CambiarEstadoAsync(int userId, int idJuego, string estado, CancellationToken cancellationToken);
     Task<GamingHubOperacion> MarcarAdquiridoAsync(int userId, int idJuego, CancellationToken cancellationToken);

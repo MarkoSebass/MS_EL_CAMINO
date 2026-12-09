@@ -70,38 +70,6 @@ public sealed class GamingHubService : IGamingHubService
     // Escritura
     // ------------------------------------------------------------------
 
-    public async Task<GamingHubOperacion> CrearAsync(int userId, GamingHubJuegoGuardarDto request, CancellationToken cancellationToken)
-    {
-        if (!await CategoryExistsAsync(request.IdCategoria, cancellationToken))
-        {
-            return Invalido("La categoría seleccionada no existe.");
-        }
-
-        var titulo = request.Titulo.Trim();
-        var plataforma = request.Plataforma.Trim();
-        var existente = await FindDuplicateAsync(userId, titulo, plataforma, excludeId: null, cancellationToken);
-        if (existente is not null)
-        {
-            return new GamingHubOperacion(
-                GamingHubResultado.YaExiste,
-                $"«{existente.Titulo}» ya está registrado en {existente.Plataforma}; no se creó un duplicado.",
-                existente.IdJuego);
-        }
-
-        var juego = new Juego { IdUsuario = userId };
-        var error = ApplyEditableFields(juego, request, Today());
-        if (error is not null)
-        {
-            return Invalido(error);
-        }
-
-        _context.Juegos.Add(juego);
-        await _context.SaveChangesAsync(cancellationToken);
-
-        var destino = juego.EstadoColeccion == GamingHubEstados.Deseado ? "tus próximas aventuras" : "tu biblioteca";
-        return new GamingHubOperacion(GamingHubResultado.Creado, $"«{juego.Titulo}» se agregó a {destino}.", juego.IdJuego);
-    }
-
     public async Task<GamingHubOperacion> ActualizarAsync(
         int userId,
         int idJuego,
