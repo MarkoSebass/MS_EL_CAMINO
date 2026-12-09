@@ -177,6 +177,6 @@ public class LoginController : Controller
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         TempData["NotificationMessage"] = "Has cerrado sesión correctamente.";
         _logger.LogInformation("Sesión cerrada por el usuario.");
-        return RedirectToAction("Index", "Login");
+        return RedirectToAction("Index", "Home");
     }
 }

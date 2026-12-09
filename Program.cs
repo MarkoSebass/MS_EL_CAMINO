@@ -168,10 +168,10 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 // ============================================================================
-// 7. ENRUTAMIENTO (El Login es la primera pantalla del sistema)
+// 7. ENRUTAMIENTO (La página de inicio es pública; Catálogo, Setup y Gaming Hub exigen sesión)
 // ============================================================================
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Login}/{action=Index}/{id?}");
+    pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();

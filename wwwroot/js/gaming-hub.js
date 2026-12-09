@@ -114,6 +114,15 @@
         return node;
     }
 
+    /** Los logos de /images/logos/ se muestran completos (contain) y no recortados como una portada. */
+    const isLogoArt = (url) => typeof url === 'string' && url.startsWith('/images/logos/');
+
+    function markLogoArt(img, container, url) {
+        const logo = isLogoArt(url);
+        img.classList.toggle('is-logo-art', logo);
+        container?.classList.toggle('has-logo-art', logo);
+    }
+
     function coverNode(game, className) {
         const wrapper = el('span', className);
         if (game?.imagenUrl) {
@@ -122,6 +131,7 @@
             img.alt = '';
             img.loading = 'lazy';
             img.addEventListener('error', () => img.replaceWith(icon('bi-controller')), { once: true });
+            markLogoArt(img, wrapper, game.imagenUrl);
             wrapper.appendChild(img);
         } else {
             wrapper.appendChild(icon('bi-controller'));
@@ -233,7 +243,6 @@
         renderLibrary();
         renderHall();
         renderAchievements();
-        renderUniverses();
         renderFuture();
     }
 
@@ -277,6 +286,7 @@
             const img = document.createElement('img');
             img.src = current.imagenUrl;
             img.alt = '';
+            markLogoArt(img, cover, current.imagenUrl);
             cover.appendChild(img);
         } else {
             cover.appendChild(icon('bi-controller'));
@@ -740,33 +750,46 @@
             img.alt = '';
             img.loading = 'lazy';
             img.addEventListener('error', () => { img.hidden = true; }, { once: true });
+            markLogoArt(img, art, game.imagenUrl);
             art.appendChild(img);
         }
         return art;
     }
 
+    const SHELF_SLOTS = 6;
+
+    /** Próximas aventuras = deseos (aún no los tienes) + cola (ya los tienes, pendientes de empezar). */
     function renderFuture() {
+        const section = document.getElementById('gaming-future');
         const shelf = document.getElementById('gaming-future-grid');
         const counter = document.getElementById('gaming-future-count');
         const wishes = state.data.proximasAventuras || [];
-        if (counter) counter.textContent = wishes.length ? `${wishes.length} EN LA LISTA` : 'EN EL HORIZONTE';
-        if (!shelf) return;
+        const queue = (state.data.biblioteca || [])
+            .filter((game) => statusKey(game) === 'PENDIENTE')
+            .sort((a, b) => number(b.progreso) - number(a.progreso) || number(b.idJuego) - number(a.idJuego));
 
-        if (!wishes.length) {
-            const empty = el('div', 'gaming-upcoming__empty');
-            const badge = el('span');
-            badge.appendChild(icon('bi-stars'));
-            empty.append(
-                badge,
-                el('h3', null, 'Tu lista de deseos está vacía.'),
-                el('p', null, 'Los juegos que marques como deseados (ubicación «Próximas aventuras») aparecerán aquí, listos para cuando llegue su momento.')
-            );
-            shelf.replaceChildren(empty);
-            return;
+        // Sin deseos ni pendientes, la sección no aporta nada: se oculta.
+        const isEmpty = !wishes.length && !queue.length;
+        if (section) section.hidden = isEmpty;
+        if (!shelf || isEmpty) return;
+
+        if (counter) {
+            const parts = [];
+            if (wishes.length) parts.push(`${wishes.length} ${wishes.length === 1 ? 'DESEO' : 'DESEOS'}`);
+            if (queue.length) parts.push(`${queue.length} EN COLA`);
+            counter.textContent = parts.join(' · ');
         }
 
-        shelf.replaceChildren(...wishes.map((game, index) => {
-            const card = el('article', 'gaming-poster');
+        // Cabe todo en una fila: deseos + pendientes (+ tarjeta «Más en tu cola» si sobran).
+        const freeSlots = Math.max(2, SHELF_SLOTS - wishes.length);
+        const queueSlots = queue.length > freeSlots ? Math.max(1, freeSlots - 1) : queue.length;
+        const posters = [
+            ...wishes.map((game) => ({ game, kind: 'wish' })),
+            ...queue.slice(0, queueSlots).map((game) => ({ game, kind: 'queue' }))
+        ];
+
+        const cards = posters.map(({ game, kind }, index) => {
+            const card = el('article', `gaming-poster gaming-poster--${kind}`);
             card.tabIndex = 0;
             card.setAttribute('role', 'button');
             card.dataset.gameId = game.idJuego;
@@ -775,6 +798,9 @@
             const cover = el('div', 'gaming-poster__cover');
             cover.appendChild(posterArt(game));
             cover.appendChild(el('span', 'gaming-poster__index', String(index + 1).padStart(2, '0')));
+            const tag = el('span', 'gaming-poster__tag');
+            tag.append(icon(kind === 'wish' ? 'bi-bookmark-star-fill' : 'bi-hourglass-split'), document.createTextNode(kind === 'wish' ? 'DESEO' : 'EN COLA'));
+            cover.appendChild(tag);
             cover.appendChild(el('span', 'gaming-poster__platform', game.plataforma || 'Por definir'));
 
             const body = el('div', 'gaming-poster__body');
@@ -782,85 +808,47 @@
                 el('span', 'gaming-poster__genre', game.genero || 'Aventura'),
                 el('h3', 'gaming-poster__title', game.titulo)
             );
+            if (kind === 'queue' && number(game.progreso) > 0) {
+                body.appendChild(el('span', 'gaming-poster__hint', `Avance previo: ${number(game.progreso)} %`));
+            }
+
             if (isAdmin) {
-                const acquire = el('button', 'gaming-poster__action');
-                acquire.type = 'button';
-                acquire.dataset.action = 'acquire-wish';
-                acquire.dataset.wishId = game.idJuego;
-                acquire.append(icon('bi-bag-check'), document.createTextNode('Ya lo tengo'));
-                body.appendChild(acquire);
+                const action = el('button', `gaming-poster__action${kind === 'queue' ? ' gaming-poster__action--play' : ''}`);
+                action.type = 'button';
+                if (kind === 'wish') {
+                    action.dataset.action = 'acquire-wish';
+                    action.dataset.wishId = game.idJuego;
+                    action.append(icon('bi-bag-check'), document.createTextNode('Ya lo tengo'));
+                } else {
+                    action.dataset.action = 'start-queue';
+                    action.dataset.queueId = game.idJuego;
+                    action.append(icon('bi-play-fill'), document.createTextNode('Empezar a jugar'));
+                }
+                body.appendChild(action);
             } else {
-                body.appendChild(el('span', 'gaming-poster__hint', 'En la lista de deseos'));
+                body.appendChild(el('span', 'gaming-poster__hint', kind === 'wish' ? 'En la lista de deseos' : 'Esperando su turno'));
             }
 
             card.append(cover, body);
             return card;
-        }));
+        });
+
+        // Si hay más pendientes de los que se muestran, una tarjeta lleva a la biblioteca filtrada.
+        const hidden = queue.length - queueSlots;
+        if (hidden > 0) {
+            const more = el('button', 'gaming-poster gaming-poster--more');
+            more.type = 'button';
+            more.dataset.action = 'show-queue';
+            const badge = el('span', 'gaming-poster__more-badge', `+${hidden}`);
+            more.append(badge, el('strong', null, 'Más en tu cola'), el('small', null, 'Ver todos los pendientes en la biblioteca'));
+            cards.push(more);
+        }
+
+        shelf.replaceChildren(...cards);
     }
 
     const normalizeText = (value) => (value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
 
-    function universeGames(card, source = state.data.biblioteca) {
-        const keywords = (card.dataset.keywords || '').split('|').map(normalizeText).filter(Boolean);
-        return (source || []).filter((game) => keywords.some((keyword) => normalizeText(game.titulo).includes(keyword)));
-    }
-
-    function renderUniverses() {
-        $$('[data-universe]', root).forEach((card) => {
-            const games = universeGames(card);
-            const stats = card.querySelector('[data-universe-stats]');
-            const art = card.querySelector('.gaming-universe-card__art');
-            const cover = games.find((game) => game.imagenUrl);
-            card.classList.toggle('has-games', games.length > 0);
-            card.classList.toggle('has-cover', Boolean(cover));
-            if (art) art.style.backgroundImage = cover ? `url("${encodeURI(cover.imagenUrl)}")` : '';
-
-            if (!stats) return;
-            const wishes = universeGames(card, state.data.proximasAventuras);
-            const wishPill = wishes.length
-                ? el('span', 'gaming-universe-card__pill gaming-universe-card__pill--wish', `${wishes.length} en deseos`)
-                : null;
-            if (!games.length) {
-                stats.replaceChildren(...[el('span', 'gaming-universe-card__pill gaming-universe-card__pill--muted', 'Por explorar'), wishPill].filter(Boolean));
-                return;
-            }
-            const hours = games.reduce((total, game) => total + number(game.horasJugadas), 0);
-            const completed = games.filter((game) => statusKey(game) === 'COMPLETADO').length;
-            stats.replaceChildren(
-                el('span', 'gaming-universe-card__pill', `${games.length} ${games.length === 1 ? 'juego' : 'juegos'}`),
-                el('span', 'gaming-universe-card__pill', formatHours(hours)),
-                el('span', 'gaming-universe-card__pill', `${completed} ${completed === 1 ? 'completado' : 'completados'}`),
-                ...(wishPill ? [wishPill] : [])
-            );
-        });
-    }
-
-    function openUniverse(card) {
-        const games = universeGames(card);
-        const wishes = universeGames(card, state.data.proximasAventuras);
-        if (!games.length && wishes.length) {
-            openGame(wishes[0].idJuego);
-            return;
-        }
-        if (!games.length) {
-            showToast(`Aún no tienes juegos de ${card.dataset.universe} en tu biblioteca.`, 'info');
-            return;
-        }
-        if (games.length === 1) {
-            openGame(games[0].idJuego);
-            return;
-        }
-        const keyword = (card.dataset.keywords || '').split('|')[0];
-        const search = document.getElementById('gaming-search-input');
-        const filter = document.getElementById('gaming-status-filter');
-        state.search = keyword;
-        state.statusFilter = 'TODOS';
-        state.page = 1;
-        if (search) search.value = keyword;
-        if (filter) filter.value = 'TODOS';
-        renderLibrary();
-        document.getElementById('gaming-library')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
 
     // ======================================================================
     // Gestión de modals (un modal visible a la vez, como en el catálogo)
@@ -941,6 +929,7 @@
         const placeholder = document.getElementById('gaming-detail-placeholder');
         image.hidden = !game.imagenUrl;
         placeholder.hidden = Boolean(game.imagenUrl);
+        markLogoArt(image, image.parentElement, game.imagenUrl);
         if (game.imagenUrl) {
             image.src = game.imagenUrl;
             image.alt = `Portada de ${game.titulo}`;
@@ -1502,6 +1491,22 @@
                     confirmAcquire();
                     return;
                 }
+                case 'start-queue': {
+                    const queued = findGame(actionButton.dataset.queueId);
+                    if (!queued) return;
+                    openGame(queued.idJuego);
+                    confirmStatus('JUGANDO');
+                    return;
+                }
+                case 'show-queue': {
+                    const filter = document.getElementById('gaming-status-filter');
+                    if (filter) {
+                        filter.value = 'PENDIENTE';
+                        filter.dispatchEvent(new Event('change'));
+                    }
+                    document.getElementById('gaming-library')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    return;
+                }
                 case 'start-session':
                     startSession(findGame(actionButton.dataset.sessionGame));
                     return;
@@ -1517,12 +1522,6 @@
             }
         }
 
-        const universe = event.target.closest('[data-universe]');
-        if (universe && root.contains(universe)) {
-            openUniverse(universe);
-            return;
-        }
-
         const gameTrigger = event.target.closest('[data-game-id]');
         if (gameTrigger && root.contains(gameTrigger)) {
             openGame(gameTrigger.dataset.gameId);
@@ -1532,12 +1531,6 @@
     root.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
         if (event.target.closest('button')) return;
-        const universe = event.target.closest('[role="button"][data-universe]');
-        if (universe) {
-            event.preventDefault();
-            openUniverse(universe);
-            return;
-        }
         const card = event.target.closest('[role="button"][data-game-id]');
         if (!card) return;
         event.preventDefault();

@@ -10,6 +10,17 @@
     if (moduleLabel) {
         moduleLabel.textContent = moduleName ? `DESTINO · ${moduleName.toLocaleUpperCase("es")}` : "";
     }
+
+    // Tras iniciar sesión, vuelve directo al módulo que se intentó abrir.
+    const destinations = { "Catálogo Tecnológico": "/Catalogo", "Gaming Hub": "/GamingHub", "Mi Setup PC": "/#setup" };
+    const action = modal.querySelector(".access-modal__action");
+    if (action instanceof HTMLAnchorElement) {
+        const loginUrl = new URL(action.getAttribute("href") || "/Login", window.location.origin);
+        loginUrl.searchParams.delete("returnUrl");
+        const destination = destinations[moduleName || ""];
+        if (destination) loginUrl.searchParams.set("returnUrl", destination);
+        action.setAttribute("href", loginUrl.pathname + loginUrl.search);
+    }
 });
 
 document.querySelectorAll("#main-navigation .module-link").forEach((link) => {

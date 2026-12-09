@@ -31,14 +31,6 @@
         </div>
     </header>
 
-    <nav class="gaming-anchor-nav nav nav-pills flex-nowrap" aria-label="Secciones del Gaming Hub">
-        <a class="nav-link" href="#gaming-now"><i class="bi bi-play-circle" aria-hidden="true"></i> Ahora</a>
-        <a class="nav-link" href="#gaming-timeline"><i class="bi bi-signpost-split" aria-hidden="true"></i> Mi timeline</a>
-        <a class="nav-link" href="#gaming-library"><i class="bi bi-collection" aria-hidden="true"></i> Biblioteca</a>
-        <a class="nav-link" href="#gaming-hall"><i class="bi bi-award" aria-hidden="true"></i> Hall of Fame</a>
-        <a class="nav-link" href="#gaming-future"><i class="bi bi-stars" aria-hidden="true"></i> Próximas aventuras</a>
-    </nav>
-
     <section class="gaming-summary row row-cols-2 row-cols-lg-4 g-3" aria-label="Resumen gamer">
         <div class="col"><article class="gaming-summary-card card gaming-summary-card--total">
             <span class="gaming-summary-card__icon"><i class="bi bi-controller" aria-hidden="true"></i></span>
@@ -168,77 +160,12 @@
         </article></div>
     </section>
 
-    <section class="gaming-section gaming-universes" id="gaming-universes">
-        <div class="gaming-section-heading gaming-section-heading--large">
-            <div>
-                <span class="gaming-eyebrow">LUGARES A LOS QUE SIEMPRE VUELVO</span>
-                <h2>Universos favoritos</h2>
-                <p>Mundos que dejaron una huella más allá de los créditos. Toca uno para ver sus juegos en tu biblioteca.</p>
-            </div>
-            <span class="gaming-section-index">02 / MIS MUNDOS</span>
-        </div>
-
-        @* Cada universo se cruza con tu biblioteca por palabras clave del título (data-keywords, separadas por |). *@
-        <div class="gaming-universe-grid">
-            <article class="gaming-universe-card gaming-universe-card--featured" style="--universe-accent: 242, 216, 52" data-universe="Cyberpunk" data-keywords="cyberpunk" tabindex="0" role="button" aria-label="Ver juegos del universo Cyberpunk">
-                <span class="gaming-universe-card__art" aria-hidden="true"></span>
-                <span class="gaming-universe-card__index">01 / NEÓN</span>
-                <i class="bi bi-buildings gaming-universe-card__glyph" aria-hidden="true"></i>
-                <div class="gaming-universe-card__body">
-                    <h3>Cyberpunk</h3>
-                    <p>Neón, cromo y decisiones que no tienen vuelta atrás.</p>
-                    <div class="gaming-universe-card__stats" data-universe-stats></div>
-                </div>
-            </article>
-            <article class="gaming-universe-card" style="--universe-accent: 205, 214, 226" data-universe="The Witcher" data-keywords="witcher" tabindex="0" role="button" aria-label="Ver juegos del universo The Witcher">
-                <span class="gaming-universe-card__art" aria-hidden="true"></span>
-                <span class="gaming-universe-card__index">02 / FANTASÍA</span>
-                <i class="bi bi-moon-stars gaming-universe-card__glyph" aria-hidden="true"></i>
-                <div class="gaming-universe-card__body">
-                    <h3>The Witcher</h3>
-                    <p>Contratos, monstruos y elecciones con consecuencias.</p>
-                    <div class="gaming-universe-card__stats" data-universe-stats></div>
-                </div>
-            </article>
-            <article class="gaming-universe-card" style="--universe-accent: 232, 86, 70" data-universe="God of War" data-keywords="god of war" tabindex="0" role="button" aria-label="Ver juegos del universo God of War">
-                <span class="gaming-universe-card__art" aria-hidden="true"></span>
-                <span class="gaming-universe-card__index">03 / MITO</span>
-                <i class="bi bi-lightning-charge gaming-universe-card__glyph" aria-hidden="true"></i>
-                <div class="gaming-universe-card__body">
-                    <h3>God of War</h3>
-                    <p>Mitología, furia y un viaje entre padre e hijo.</p>
-                    <div class="gaming-universe-card__stats" data-universe-stats></div>
-                </div>
-            </article>
-            <article class="gaming-universe-card" style="--universe-accent: 236, 140, 64" data-universe="Red Dead Redemption" data-keywords="red dead" tabindex="0" role="button" aria-label="Ver juegos del universo Red Dead Redemption">
-                <span class="gaming-universe-card__art" aria-hidden="true"></span>
-                <span class="gaming-universe-card__index">04 / FRONTERA</span>
-                <i class="bi bi-sunset gaming-universe-card__glyph" aria-hidden="true"></i>
-                <div class="gaming-universe-card__body">
-                    <h3>Red Dead Redemption</h3>
-                    <p>El ocaso del oeste, a caballo y sin prisa.</p>
-                    <div class="gaming-universe-card__stats" data-universe-stats></div>
-                </div>
-            </article>
-            <article class="gaming-universe-card" style="--universe-accent: 120, 190, 170" data-universe="The Elder Scrolls" data-keywords="elder scrolls|skyrim|oblivion|morrowind" tabindex="0" role="button" aria-label="Ver juegos del universo The Elder Scrolls">
-                <span class="gaming-universe-card__art" aria-hidden="true"></span>
-                <span class="gaming-universe-card__index">05 / AVENTURA</span>
-                <i class="bi bi-compass gaming-universe-card__glyph" aria-hidden="true"></i>
-                <div class="gaming-universe-card__body">
-                    <h3>The Elder Scrolls</h3>
-                    <p>Mundos abiertos para perderse cientos de horas.</p>
-                    <div class="gaming-universe-card__stats" data-universe-stats></div>
-                </div>
-            </article>
-        </div>
-    </section>
-
     <section class="gaming-section gaming-upcoming" id="gaming-future">
         <div class="gaming-section-heading gaming-section-heading--large">
             <div>
                 <span class="gaming-eyebrow">EL PRÓXIMO CAPÍTULO TODAVÍA NO ESCRITO</span>
                 <h2>Próximas aventuras</h2>
-                <p>Historias que espero vivir cuando llegue el momento.</p>
+                <p>Lo que sueño tener y lo que ya espera su turno para ser jugado.</p>
             </div>
             <span class="gaming-upcoming__stamp"><i class="bi bi-bookmark-star" aria-hidden="true"></i> <span id="gaming-future-count">EN EL HORIZONTE</span></span>
         </div>
