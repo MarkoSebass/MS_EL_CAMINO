@@ -159,6 +159,12 @@ app.UseSwaggerUI(c =>
 });
 
 app.UseHttpsRedirection();
+
+// Páginas de error con la identidad del sitio (404, 403…), salvo en la API, que responde JSON
+app.UseWhen(
+    context => !context.Request.Path.StartsWithSegments("/api"),
+    branch => branch.UseStatusCodePagesWithReExecute("/Home/Error", "?code={0}"));
+
 app.UseStaticFiles();
 
 app.UseRouting();

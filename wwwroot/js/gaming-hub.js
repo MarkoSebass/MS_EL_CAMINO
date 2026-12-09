@@ -338,38 +338,225 @@
         content.appendChild(details);
         container.appendChild(content);
 
+        // Datos de la partida actual
+        const library = (state.data.biblioteca || []).filter((game) => !isDesired(game));
+        const totalHours = library.reduce((sum, game) => sum + number(game.horasJugadas), 0);
+        const share = totalHours ? Math.round((number(current.horasJugadas) / totalHours) * 100) : 0;
+        const started = parseDate(current.fechaInicio);
+        const days = started ? Math.max(0, Math.floor((Date.now() - started.getTime()) / 86400000)) : null;
+        const remaining = Math.max(0, 100 - number(current.progreso));
+        const facts = [
+            ['bi-pie-chart', 'De tu tiempo total', `${share} %`, `${formatHours(current.horasJugadas)} de ${formatHours(totalHours)}`],
+            ['bi-flag', 'Para terminar', `${remaining} %`, remaining ? 'de la aventura' : '¡Listo para completar!'],
+            ['bi-calendar-event', 'Jugando desde', started ? formatDate(current.fechaInicio) : '—', days !== null ? `hace ${days} ${days === 1 ? 'día' : 'días'}` : 'Sin fecha de inicio'],
+            ['bi-star', 'Tu calificación', current.calificacionPersonal !== null && current.calificacionPersonal !== undefined ? formatScore(current.calificacionPersonal) : '—', current.calificacionPersonal !== null && current.calificacionPersonal !== undefined ? 'hasta ahora' : 'Aún sin calificar']
+        ];
+        const factsBox = el('div', 'gaming-now__facts');
+        factsBox.append(...facts.map(([glyph, label, value, hint]) => {
+            const tile = el('div', 'gaming-now__fact');
+            const head = el('span', 'gaming-now__fact-label');
+            head.append(icon(glyph), document.createTextNode(label));
+            tile.append(head, el('strong', null, value), el('small', null, hint));
+            return tile;
+        }));
+        container.appendChild(factsBox);
+
+        // También en curso
         if (playing.length > 1) {
-            const others = el('div', 'gaming-now__others');
-            others.appendChild(el('small', null, 'TAMBIÉN EN CURSO'));
-            playing.slice(1, 6).forEach((game) => {
-                const chip = el('button', 'gaming-now__other');
-                chip.type = 'button';
-                chip.dataset.gameId = game.idJuego;
-                chip.append(el('span', null, game.titulo), el('small', null, `${game.progreso}%`));
-                others.appendChild(chip);
+            const others = el('div', 'gaming-now__block');
+            const label = el('span', 'gaming-now__label');
+            label.append(document.createTextNode('TAMBIÉN EN CURSO '), el('small', null, `${playing.length - 1} ${playing.length - 1 === 1 ? 'juego' : 'juegos'}`));
+            const grid = el('div', 'gaming-now__others');
+            playing.slice(1, 5).forEach((game) => {
+                const card = el('button', 'gaming-now__other');
+                card.type = 'button';
+                card.dataset.gameId = game.idJuego;
+                card.setAttribute('aria-label', `Ver ficha de ${game.titulo}`);
+                const copy = el('span', 'gaming-now__other-copy');
+                const head = el('span', 'gaming-now__other-head');
+                head.append(el('strong', null, game.titulo), el('small', null, `${number(game.progreso)}%`));
+                const bar = el('span', 'gaming-now__other-bar');
+                const fillBar = el('span');
+                fillBar.style.width = `${Math.max(number(game.progreso), 2)}%`;
+                bar.appendChild(fillBar);
+                copy.append(head, bar, el('small', null, `${game.plataforma} · ${formatHours(game.horasJugadas)}`));
+                card.append(coverNode(game, 'gaming-now__other-thumb'), copy);
+                grid.appendChild(card);
             });
+            others.append(label, grid);
             container.appendChild(others);
+        }
+
+        // Siguiente en tu cola
+        const next = library.find((game) => statusKey(game) === 'PENDIENTE');
+        if (next) {
+            const block = el('div', 'gaming-now__block');
+            block.appendChild(el('span', 'gaming-now__label', 'SIGUIENTE EN TU COLA'));
+            const card = el('div', 'gaming-now__next');
+            const open = el('button', 'gaming-now__next-main');
+            open.type = 'button';
+            open.dataset.gameId = next.idJuego;
+            open.setAttribute('aria-label', `Ver ficha de ${next.titulo}`);
+            const copy = el('span', 'gaming-now__next-copy');
+            copy.append(el('strong', null, next.titulo), el('small', null, [next.plataforma, next.genero].filter(Boolean).join(' · ')));
+            open.append(coverNode(next, 'gaming-now__next-thumb'), copy);
+            card.appendChild(open);
+            if (isAdmin) {
+                const play = el('button', 'gaming-chip-btn');
+                play.type = 'button';
+                play.dataset.action = 'start-queue';
+                play.dataset.queueId = next.idJuego;
+                play.append(icon('bi-play-fill'), document.createTextNode('Empezar'));
+                card.appendChild(play);
+            }
+            block.appendChild(card);
+            container.appendChild(block);
         }
     }
 
+    // ---------- Perfil gamer: identidad, nivel, géneros y plataformas ----------
+    const ARCHETYPES = [
+        [['shooter', 'fps'], 'bi-crosshair', 'Tirador de élite', 'Reflejos rápidos y puntería fina.'],
+        [['rpg', 'rol'], 'bi-shield-shaded', 'Héroe de rol', 'Historias largas y decisiones que pesan.'],
+        [['mundo abierto'], 'bi-globe-americas', 'Explorador de mundos abiertos', 'Sin rutas fijas: el mapa entero es tuyo.'],
+        [['accion'], 'bi-lightning-charge', 'Aventurero de acción', 'Combate, ritmo y grandes momentos.'],
+        [['aventura'], 'bi-compass', 'Aventurero', 'Cada viaje es una historia nueva.'],
+        [['carreras'], 'bi-speedometer2', 'Piloto', 'La línea de meta siempre llama.'],
+        [['deporte'], 'bi-trophy', 'Deportista', 'Cada partido cuenta.'],
+        [['cooperativo'], 'bi-people', 'Compañero de equipo', 'Mejor si se juega acompañado.'],
+        [['terror'], 'bi-moon-stars', 'Superviviente', 'Nervios de acero en la oscuridad.']
+    ];
+
+    const PLATFORM_LOGOS = [
+        [['steam deck'], 'steamdeck'], [['steam'], 'steam'],
+        [['playstation 5', 'ps5'], 'playstation5'], [['playstation 4', 'ps4'], 'playstation4'], [['playstation'], 'playstation'],
+        [['switch'], 'nintendoswitch'], [['nintendo'], 'nintendo'], [['epic'], 'epicgames'], [['gog'], 'gog']
+    ];
+
+    const matchKey = (value, table) => {
+        const key = normalizeText(value);
+        return table.find(([keys]) => keys.some((k) => key.includes(k)));
+    };
+
+    /** Agrupa por un texto normalizado (así «Accion» y «Acción» cuentan igual). */
+    function groupBy(games, field, weight) {
+        const groups = new Map();
+        games.forEach((game) => {
+            const raw = (game[field] || '').trim();
+            if (!raw) return;
+            const key = normalizeText(raw);
+            const entry = groups.get(key) || { label: raw, value: 0, count: 0 };
+            entry.value += weight(game);
+            entry.count += 1;
+            groups.set(key, entry);
+        });
+        return [...groups.values()].sort((a, b) => b.value - a.value || b.count - a.count);
+    }
+
+    function profileLevel(hours, completed) {
+        const xp = Math.round(hours * 10 + completed * 100);
+        const level = Math.floor(Math.sqrt(xp / 100)) + 1;
+        const floor = (level - 1) ** 2 * 100;
+        const next = level ** 2 * 100;
+        return { xp, level, next, percent: Math.round(((xp - floor) / (next - floor)) * 100) };
+    }
+
     function renderProfile() {
-        const list = document.getElementById('gaming-profile-list');
-        if (!list) return;
+        const library = (state.data.biblioteca || []).filter((game) => !isDesired(game));
         const stats = state.data.estadisticas || {};
-        const total = state.data.resumen?.juegosTotales ?? 0;
-        const rows = [
-            ['Plataforma favorita', stats.plataformaFavorita],
-            ['Género favorito', stats.generoFavorito],
-            ['Horas totales', formatHours(stats.horasTotalesJugadas)],
-            ['Promedio por juego', formatHours(stats.promedioHorasPorJuego)],
-            ['Juego más largo', stats.juegoMasLargo && stats.juegoMasLargo !== 'Sin datos' ? `${stats.juegoMasLargo} (${formatHours(stats.juegoMasLargoHoras)})` : 'Sin datos'],
-            ['Completados', `${stats.juegosCompletados ?? 0} de ${total}`]
-        ];
-        list.replaceChildren(...rows.map(([label, value]) => {
-            const row = el('div');
-            row.append(el('dt', null, label), el('dd', null, value || 'Sin datos'));
-            return row;
-        }));
+        const total = library.length;
+        const hours = library.reduce((sum, game) => sum + number(game.horasJugadas), 0);
+        const completed = library.filter((game) => statusKey(game) === 'COMPLETADO').length;
+        const genres = groupBy(library, 'genero', (game) => number(game.horasJugadas) || 0.5);
+        const platforms = groupBy(library, 'plataforma', () => 1);
+
+        // Identidad + nivel
+        const identity = document.getElementById('gaming-profile-identity');
+        if (identity) {
+            const archetype = (genres[0] && matchKey(genres[0].label, ARCHETYPES)) || [null, 'bi-controller', 'Jugador versátil', 'Un poco de todo, siempre con ganas de más.'];
+            const level = profileLevel(hours, completed);
+            const badge = el('span', 'gaming-profile__badge');
+            badge.appendChild(icon(archetype[1]));
+            const copy = el('div', 'gaming-profile__who');
+            copy.append(el('small', null, 'TIPO DE JUGADOR'), el('strong', null, archetype[2]), el('span', null, archetype[3]));
+            const levelBox = el('div', 'gaming-profile__level');
+            levelBox.append(el('small', null, 'NIVEL'), el('strong', null, String(level.level)));
+            const xp = el('div', 'gaming-profile__xp');
+            const track = el('div', 'gaming-profile__xp-track');
+            track.setAttribute('role', 'progressbar');
+            track.setAttribute('aria-label', `Experiencia hacia el nivel ${level.level + 1}`);
+            track.setAttribute('aria-valuemin', '0');
+            track.setAttribute('aria-valuemax', '100');
+            track.setAttribute('aria-valuenow', String(level.percent));
+            const fill = el('span');
+            fill.style.width = `${level.percent}%`;
+            track.appendChild(fill);
+            xp.append(track, el('small', null, `${level.xp.toLocaleString('es-PE')} / ${level.next.toLocaleString('es-PE')} XP · 10 XP por hora, 100 por juego completado`));
+            identity.replaceChildren(badge, copy, levelBox, xp);
+        }
+
+        // Datos clave
+        const statsBox = document.getElementById('gaming-profile-stats');
+        if (statsBox) {
+            const rate = total ? Math.round((completed / total) * 100) : 0;
+            const longest = stats.juegoMasLargo && stats.juegoMasLargo !== 'Sin datos' ? stats.juegoMasLargo : null;
+            const tiles = [
+                ['bi-hourglass-split', 'Horas totales', formatHours(hours), `en ${total} ${total === 1 ? 'juego' : 'juegos'}`],
+                ['bi-bar-chart-line', 'Promedio por juego', formatHours(total ? hours / total : 0), 'de dedicación'],
+                ['bi-check2-circle', 'Completados', `${completed} / ${total}`, `${rate} % de tu biblioteca`],
+                ['bi-stopwatch', 'Juego más largo', longest ? formatHours(stats.juegoMasLargoHoras) : '—', longest || 'Sin datos aún']
+            ];
+            statsBox.replaceChildren(...tiles.map(([glyph, label, value, hint]) => {
+                const tile = el('div', 'gaming-profile__stat');
+                const head = el('span', 'gaming-profile__stat-label');
+                head.append(icon(glyph), document.createTextNode(label));
+                tile.append(head, el('strong', null, value), el('small', null, hint));
+                return tile;
+            }));
+        }
+
+        // Géneros por horas
+        const genresBox = document.getElementById('gaming-profile-genres');
+        if (genresBox) {
+            const top = genres.slice(0, 4);
+            const sum = genres.reduce((acc, g) => acc + g.value, 0) || 1;
+            genresBox.replaceChildren(...(top.length ? top.map((genre, index) => {
+                const percent = Math.round((genre.value / sum) * 100);
+                const row = el('div', `gaming-profile__genre${index === 0 ? ' is-top' : ''}`);
+                const head = el('div', 'gaming-profile__genre-head');
+                head.append(el('span', null, genre.label), el('strong', null, `${percent} %`));
+                const bar = el('div', 'gaming-profile__genre-bar');
+                const fill = el('span');
+                fill.style.width = `${Math.max(percent, 3)}%`;
+                bar.appendChild(fill);
+                row.append(head, bar, el('small', null, `${genre.count} ${genre.count === 1 ? 'juego' : 'juegos'}`));
+                return row;
+            }) : [el('p', 'gaming-profile__empty', 'Agrega el género de tus juegos para ver tus preferencias.')]));
+        }
+
+        // Plataformas
+        const platformsBox = document.getElementById('gaming-profile-platforms');
+        if (platformsBox) {
+            platformsBox.replaceChildren(...platforms.slice(0, 5).map((platform, index) => {
+                const chip = el('div', `gaming-profile__platform${index === 0 ? ' is-top' : ''}`);
+                const match = matchKey(platform.label, PLATFORM_LOGOS);
+                const mark = el('span', 'gaming-profile__platform-logo');
+                if (match) {
+                    const img = document.createElement('img');
+                    img.src = `/images/logos/${match[1]}.svg`;
+                    img.alt = '';
+                    img.loading = 'lazy';
+                    img.addEventListener('error', () => img.replaceWith(icon('bi-controller')), { once: true });
+                    mark.appendChild(img);
+                } else {
+                    mark.appendChild(icon('bi-controller'));
+                }
+                const copy = el('span', 'gaming-profile__platform-copy');
+                copy.append(el('strong', null, platform.label), el('small', null, `${platform.count} ${platform.count === 1 ? 'juego' : 'juegos'}`));
+                chip.append(mark, copy);
+                return chip;
+            }));
+        }
     }
 
     function renderTimeline() {
