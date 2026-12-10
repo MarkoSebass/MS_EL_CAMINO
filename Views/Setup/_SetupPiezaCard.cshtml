@@ -1,0 +1,29 @@
+@model SetupPiezaViewModel
+
+<article class="setup-part card" tabindex="0" role="button" data-part-id="@Model.Id" aria-label="Ver ficha de @Model.Modelo">
+    <span class="setup-brand">
+        @if (Model.LogoUrl is not null)
+        {
+            <img src="@Model.LogoUrl" alt="" loading="lazy" />
+        }
+        else
+        {
+            <i class="bi @Model.Icono" aria-hidden="true"></i>
+        }
+    </span>
+    <div class="setup-part__copy">
+        <span class="setup-part__slot">@Model.Slot</span>
+        <h3>@Model.Modelo</h3>
+        <small>@Model.DatoClave</small>
+    </div>
+    @if (!Model.EstaInstalada)
+    {
+        <span class="gaming-status-badge gaming-status-badge--@Model.EstadoClase">@Model.Estado</span>
+    }
+    @if (Model.Part3d is not null)
+    {
+        <button type="button" class="setup-part__3d" data-part-3d="@Model.Id" aria-label="Ver @Model.Modelo en 3D">
+            <i class="bi bi-badge-3d" aria-hidden="true"></i>
+        </button>
+    }
+</article>

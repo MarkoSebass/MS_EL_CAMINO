@@ -57,6 +57,8 @@ builder.Services.AddResponseCompression(options =>
 builder.Services.AddSignalR();
 builder.Services.AddScoped<IPasswordHasherService, PasswordHasherService>();
 builder.Services.AddScoped<IGamingHubService, GamingHubService>();
+builder.Services.Configure<SetupBiOptions>(builder.Configuration.GetSection(SetupBiOptions.Seccion));
+builder.Services.AddScoped<ISetupService, SetupService>();
 builder.Services.AddHttpClient<IStorageService, SupabaseStorageService>();
 
 // ============================================================================

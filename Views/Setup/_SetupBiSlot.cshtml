@@ -1,0 +1,28 @@
+@model SetupBiSlotViewModel
+
+@* Espacio del reporte BI de un apartado. La URL se configura en appsettings (sección "SetupBi"). *@
+<article class="setup-bi @(Model.Conectado ? "is-connected" : "")" aria-labelledby="bi-title-@Model.Id">
+    <header class="setup-bi__header">
+        <span class="gaming-eyebrow"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> ESPACIO BI</span>
+        <h3 id="bi-title-@Model.Id">@Model.Titulo</h3>
+        <span class="setup-bi__status"><i aria-hidden="true"></i> @(Model.Conectado ? "EN VIVO" : "PENDIENTE")</span>
+    </header>
+    <div class="setup-bi__frame">
+        @if (Model.Conectado)
+        {
+            <iframe src="@Model.Url" title="@Model.Titulo" loading="lazy" allowfullscreen></iframe>
+        }
+        else
+        {
+            <div class="setup-bi__placeholder" aria-hidden="true">
+                <span class="setup-bi__bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            </div>
+            <ul class="setup-bi__kpis" aria-label="Indicadores sugeridos">
+                @foreach (var indicador in Model.Indicadores)
+                {
+                    <li>@indicador</li>
+                }
+            </ul>
+        }
+    </div>
+</article>
