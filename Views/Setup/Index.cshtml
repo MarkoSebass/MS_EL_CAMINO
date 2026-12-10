@@ -297,39 +297,52 @@
     </section>
 
     @* ==================================================================
-       04 · EVOLUCIÓN
+       04 · PLAN DE MEJORAS
        ================================================================== *@
-    <section class="gaming-section" id="setup-evolution">
+    <section class="gaming-section" id="setup-upgrades">
         <div class="gaming-section-heading gaming-section-heading--large">
             <div>
-                <span class="gaming-eyebrow">CÓMO LLEGÓ A SER LO QUE ES</span>
-                <h2>Evolución del setup</h2>
-                <p>Cada mejora, en el momento en que entró al camino. Y lo que viene después.</p>
+                <span class="gaming-eyebrow">EL SIGUIENTE TRAMO DEL CAMINO</span>
+                <h2>Plan de mejoras</h2>
+                <p>Lo que viene para la torre, los periféricos y el cuarto, ordenado por prioridad y presupuesto.</p>
             </div>
-            <span class="gaming-section-index">04 / EL RECORRIDO</span>
+            <span class="gaming-section-index">04 / LO QUE VIENE</span>
         </div>
 
         <div class="row g-3">
-            <div class="col-12 col-xl-7">
-                <div class="gaming-timeline" id="setup-timeline"></div>
-            </div>
-            <div class="col-12 col-xl-5">
-                <aside class="gaming-panel card setup-next">
+            <div class="col-12 col-xl-4">
+                <aside class="gaming-panel card setup-budget">
                     <div class="gaming-section-heading">
                         <div>
-                            <span class="gaming-eyebrow">LISTA DE DESEOS</span>
-                            <h2>Próximos upgrades</h2>
+                            <span class="gaming-eyebrow">PRESUPUESTO</span>
+                            <h2 id="setup-budget-total">—</h2>
                         </div>
-                        <span class="gaming-hall__personal"><i class="bi bi-bookmark-star" aria-hidden="true"></i> <span id="setup-next-total"></span></span>
+                        <i class="bi bi-piggy-bank gaming-profile__heading-icon" aria-hidden="true"></i>
                     </div>
-                    <ol class="setup-next__list" id="setup-next-list"></ol>
+
+                    <div class="setup-budget__saved">
+                        <div class="gaming-progress__heading">
+                            <span>Ahorrado para mejoras</span>
+                            <span id="setup-budget-saved-label"></span>
+                        </div>
+                        <div class="gaming-progress__track"><div class="gaming-progress__fill" id="setup-budget-saved-fill"></div></div>
+                    </div>
+
+                    <span class="gaming-dialog__section-label">POR PRIORIDAD <i class="bi bi-flag" aria-hidden="true"></i></span>
+                    <ul class="setup-budget__rows" id="setup-budget-priority"></ul>
+
+                    <span class="gaming-dialog__section-label">POR ÁREA <i class="bi bi-grid-1x2" aria-hidden="true"></i></span>
+                    <ul class="setup-budget__rows" id="setup-budget-area"></ul>
                 </aside>
+            </div>
+            <div class="col-12 col-xl-8">
+                <div class="setup-upgrade-grid" id="setup-upgrade-grid" aria-live="polite"></div>
             </div>
         </div>
 
-        @{ BiSlot("evolucion", "04", "Inversión en el tiempo",
-            "Cómo creció el setup año a año: inversión acumulada, upgrades y ganancia de rendimiento.",
-            new[] { "Inversión acumulada", "Upgrades por año", "Ganancia de rendimiento", "Presupuesto de upgrades" }); }
+        @{ BiSlot("mejoras", "04", "Presupuesto y mejoras",
+            "Avance del ahorro, costo de cada mejora y la ganancia que aporta a la torre, los periféricos o el cuarto.",
+            new[] { "Ahorro vs. presupuesto", "Costo por área", "Ganancia de rendimiento", "Mejoras completadas" }); }
     </section>
 
     <div id="gaming-toast-container" class="gaming-toast-container" aria-live="polite"></div>

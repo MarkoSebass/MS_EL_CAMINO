@@ -336,6 +336,12 @@
         color: var(--color-text);
     }
 
+    /* Edge agrega su propio botón para ver la contraseña; se oculta para dejar solo el nuestro */
+    .login-card input[type="password"]::-ms-reveal,
+    .login-card input[type="password"]::-ms-clear {
+        display: none;
+    }
+
     .validation-feedback {
         display: block;
         font-size: 0.78rem;

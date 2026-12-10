@@ -117,27 +117,23 @@ const SETUP_DATA = {
         { texto: "Pausa activa cada hora", detalle: "Regla 20-20-20 para la vista.", cumple: false }
     ],
 
-    evolucion: [
-        { anio: 2021, titulo: "El primer setup", items: [
-            { nombre: "Primera PC armada", detalle: "Ryzen 5 3600 · GTX 1660 Super", icon: "bi-pc" },
-            { nombre: "Logitech C920s", detalle: "Clases virtuales", icon: "bi-webcam" } ] },
-        { anio: 2022, titulo: "Más pantalla", items: [
-            { nombre: "Samsung S24", detalle: "El primer monitor propio", icon: "bi-display" },
-            { nombre: "Logitech Z407", detalle: "Sonido para el cuarto", icon: "bi-speaker" } ] },
-        { anio: 2024, titulo: "Alta frecuencia", items: [
-            { nombre: "LG UltraGear 165 Hz", detalle: "Salto a 1440p", icon: "bi-display" },
-            { nombre: "RTX 4070 SUPER", detalle: "La gráfica que el monitor pedía", icon: "bi-gpu-card" } ] },
-        { anio: 2025, titulo: "Migración a AM5", items: [
-            { nombre: "Ryzen 7 7800X3D", detalle: "Nueva plataforma", icon: "bi-cpu" },
-            { nombre: "32 GB DDR5", detalle: "6000 MT/s CL30", icon: "bi-memory" },
-            { nombre: "NZXT H5 Flow", detalle: "Gabinete con vidrio", icon: "bi-pc" } ] }
-    ],
+    // Dinero ya separado para las mejoras.
+    ahorroMejoras: 520,
 
-    proximos: [
-        { nombre: "Brazo doble para monitores", motivo: "Liberar el escritorio", precio: 260, prioridad: "ALTA", icon: "bi-arrows-move" },
-        { nombre: "Cable Cat 6 hasta la torre", motivo: "Ping estable en competitivo", precio: 45, prioridad: "ALTA", icon: "bi-ethernet" },
-        { nombre: "Segundo SSD 2 TB", motivo: "La biblioteca no deja de crecer", precio: 480, prioridad: "MEDIA", icon: "bi-device-ssd" },
-        { nombre: "Paneles acústicos", motivo: "Mejor audio del micrófono", precio: 220, prioridad: "BAJA", icon: "bi-soundwave" }
+    // Plan de mejoras. "impacto" va de 1 a 5; "ver3d" abre el visor en la escena y pieza indicadas.
+    mejoras: [
+        { nombre: "Brazo doble para monitores", area: "CUARTO", prioridad: "ALTA", precio: 260, impacto: 4, icon: "bi-arrows-move",
+          motivo: "Libera unos 30 cm de escritorio y deja ambas pantallas a la altura de los ojos.", reemplaza: "Bases de los monitores", ver3d: { mode: "room", focus: "desk" } },
+        { nombre: "Cable Cat 6 hasta la torre", area: "CUARTO", prioridad: "ALTA", precio: 45, impacto: 3, icon: "bi-ethernet",
+          motivo: "Ping estable en partidas competitivas, sin depender del Wi-Fi.", ver3d: { mode: "room", focus: "router" } },
+        { nombre: "Segundo SSD NVMe 2 TB", area: "TORRE", prioridad: "MEDIA", precio: 480, impacto: 3, icon: "bi-device-ssd",
+          motivo: "La biblioteca no deja de crecer: juegos aparte del sistema.", ver3d: { mode: "tower", focus: "ssd" } },
+        { nombre: "Reposapiés ergonómico", area: "CUARTO", prioridad: "MEDIA", precio: 120, impacto: 3, icon: "bi-person-arms-up",
+          motivo: "Cierra el único punto pendiente del checklist ergonómico.", ver3d: { mode: "room", focus: "chair" } },
+        { nombre: "Monitor OLED 27\" 240 Hz", area: "PERIFÉRICOS", prioridad: "BAJA", precio: 3200, impacto: 5, icon: "bi-display",
+          motivo: "Negros reales y más fluidez. El LG actual pasaría a ser el secundario.", reemplaza: "Samsung S24 (secundario)", ver3d: { mode: "room", focus: "monitor-main" } },
+        { nombre: "Paneles acústicos", area: "CUARTO", prioridad: "BAJA", precio: 220, impacto: 2, icon: "bi-soundwave",
+          motivo: "Menos eco en el cuarto: mejor audio del micrófono.", ver3d: { mode: "room", focus: "shelf" } }
     ]
 };
 
@@ -173,7 +169,7 @@ function renderSummary() {
     const roomItems = SETUP_DATA.zonas.reduce((total, zone) => total + zone.items.filter((i) => i.estado === "LISTO").length, 0);
     const investment = installed.reduce((total, p) => total + (p.precio ?? 0), 0);
     const draw = SETUP_DATA.torre.reduce((total, p) => total + (p.consumo ?? 0), 0);
-    const next = SETUP_DATA.proximos[0];
+    const next = SETUP_DATA.mejoras[0];
 
     const set = (key, value) => { const el = document.querySelector(`[data-setup-summary="${key}"]`); if (el) el.textContent = value; };
     set("piezas", installed.length + roomItems);
@@ -181,7 +177,7 @@ function renderSummary() {
     set("inversion", currency.format(investment));
     set("consumo", `${draw} W`);
     set("upgrade", next?.nombre ?? "Por definir");
-    set("upgradeDetalle", next ? `${next.motivo} · ${currency.format(next.precio)}` : "en el horizonte");
+    set("upgradeDetalle", next ? `${currency.format(next.precio)} · prioridad ${next.prioridad.toLowerCase()}` : "en el horizonte");
 }
 
 /* ---------- Tarjetas de piezas ---------- */
@@ -319,32 +315,63 @@ function focusZone(id) {
     document.getElementById(`setup-zone-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-/* ---------- Evolución ---------- */
-function renderEvolution() {
-    document.getElementById("setup-timeline").innerHTML = [...SETUP_DATA.evolucion].reverse().map((year) => `
-        <div class="gaming-timeline__year">
-            <span class="gaming-timeline__marker" aria-hidden="true"><span></span></span>
-            <div class="gaming-timeline__year-label"><strong>${year.anio}</strong><span>${escapeHtml(year.titulo.toUpperCase())}</span></div>
-            <div class="gaming-timeline__games">
-                ${year.items.map((item) => `
-                    <div class="gaming-timeline-game setup-timeline-item">
-                        <span class="gaming-timeline-game__icon"><i class="bi ${item.icon}" aria-hidden="true"></i></span>
-                        <span><strong>${escapeHtml(item.nombre)}</strong><small>${escapeHtml(item.detalle)}</small></span>
-                    </div>`).join("")}
-            </div>
-        </div>`).join("");
+/* ---------- Plan de mejoras ---------- */
+const AREA_ICON = { TORRE: "bi-pc", "PERIFÉRICOS": "bi-keyboard", CUARTO: "bi-house-door" };
 
-    const total = SETUP_DATA.proximos.reduce((sum, item) => sum + item.precio, 0);
-    document.getElementById("setup-next-total").textContent = currency.format(total);
-    document.getElementById("setup-next-list").innerHTML = SETUP_DATA.proximos.map((item) => `
-        <li class="setup-next__item">
-            <span class="setup-next__icon"><i class="bi ${item.icon}" aria-hidden="true"></i></span>
-            <span class="setup-next__copy"><strong>${escapeHtml(item.nombre)}</strong><small>${escapeHtml(item.motivo)}</small></span>
-            <span class="setup-next__meta">
-                <span class="setup-priority setup-priority--${item.prioridad.toLowerCase()}">${item.prioridad}</span>
-                <strong>${currency.format(item.precio)}</strong>
-            </span>
-        </li>`).join("");
+function renderUpgrades() {
+    const upgrades = SETUP_DATA.mejoras;
+    const total = upgrades.reduce((sum, item) => sum + item.precio, 0);
+    const saved = Math.min(SETUP_DATA.ahorroMejoras, total);
+
+    document.getElementById("setup-budget-total").textContent = currency.format(total);
+    document.getElementById("setup-budget-saved-label").textContent = `${currency.format(saved)} · ${Math.round((saved / total) * 100)} %`;
+    document.getElementById("setup-budget-saved-fill").style.width = `${(saved / total) * 100}%`;
+
+    const budgetRows = (key, order, icon) => order.map((value) => {
+        const items = upgrades.filter((item) => item[key] === value);
+        const amount = items.reduce((sum, item) => sum + item.precio, 0);
+        return `
+            <li>
+                <span class="setup-budget__label">${icon(value)}${escapeHtml(value)}<small>${items.length} ${items.length === 1 ? "mejora" : "mejoras"}</small></span>
+                <span class="setup-budget__bar"><i style="width:${total ? (amount / total) * 100 : 0}%"></i></span>
+                <strong>${currency.format(amount)}</strong>
+            </li>`;
+    }).join("");
+
+    document.getElementById("setup-budget-priority").innerHTML = budgetRows("prioridad", ["ALTA", "MEDIA", "BAJA"],
+        (value) => `<span class="setup-priority setup-priority--${value.toLowerCase()}" aria-hidden="true"></span>`);
+    document.getElementById("setup-budget-area").innerHTML = budgetRows("area", ["TORRE", "PERIFÉRICOS", "CUARTO"],
+        (value) => `<i class="bi ${AREA_ICON[value]}" aria-hidden="true"></i>`);
+
+    let cumulative = 0;
+    document.getElementById("setup-upgrade-grid").innerHTML = upgrades.map((item, index) => {
+        cumulative += item.precio;
+        const funded = cumulative <= SETUP_DATA.ahorroMejoras;
+        return `
+        <article class="setup-upgrade card setup-upgrade--${item.prioridad.toLowerCase()}" style="--stagger:${index}">
+            <header class="setup-upgrade__top">
+                <span class="setup-upgrade__icon"><i class="bi ${item.icon}" aria-hidden="true"></i></span>
+                <span class="setup-upgrade__tags">
+                    <span class="setup-upgrade__area"><i class="bi ${AREA_ICON[item.area]}" aria-hidden="true"></i> ${escapeHtml(item.area)}</span>
+                    <span class="setup-priority setup-priority--${item.prioridad.toLowerCase()}">${item.prioridad}</span>
+                </span>
+            </header>
+            <h3>${escapeHtml(item.nombre)}</h3>
+            <p>${escapeHtml(item.motivo)}</p>
+            <div class="setup-upgrade__impact" aria-label="Impacto ${item.impacto} de 5">
+                <small>IMPACTO</small>
+                <span>${Array.from({ length: 5 }, (_, i) => `<i class="${i < item.impacto ? "is-on" : ""}"></i>`).join("")}</span>
+            </div>
+            ${item.reemplaza ? `<span class="setup-upgrade__replaces"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Reemplaza: ${escapeHtml(item.reemplaza)}</span>` : ""}
+            <footer class="setup-upgrade__footer">
+                <span>
+                    <strong>${currency.format(item.precio)}</strong>
+                    <small class="${funded ? "is-funded" : ""}">${funded ? "Cubierto con el ahorro" : "Por ahorrar"}</small>
+                </span>
+                ${item.ver3d ? `<button type="button" class="setup-part__3d" data-upgrade-3d="${index}" aria-label="Ver dónde iría ${escapeHtml(item.nombre)} en 3D"><i class="bi bi-badge-3d" aria-hidden="true"></i></button>` : ""}
+            </footer>
+        </article>`;
+    }).join("");
 }
 
 /* ---------- Espacios BI ---------- */
@@ -541,6 +568,13 @@ document.addEventListener("click", (event) => {
         return;
     }
 
+    const upgrade3d = event.target.closest("[data-upgrade-3d]");
+    if (upgrade3d) {
+        const target = SETUP_DATA.mejoras[Number(upgrade3d.dataset.upgrade3d)]?.ver3d;
+        if (target) openViewer(target.mode, target.focus);
+        return;
+    }
+
     const zone3d = event.target.closest("[data-zone-3d]");
     if (zone3d) { openViewer("room", findZone(zone3d.dataset.zone3d)?.part3d); return; }
 
@@ -604,5 +638,5 @@ renderTower();
 renderBuildHealth();
 renderPeripherals();
 renderRoom();
-renderEvolution();
+renderUpgrades();
 mountBiSlots();

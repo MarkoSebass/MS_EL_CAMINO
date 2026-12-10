@@ -323,6 +323,18 @@ a:focus-visible {
     transition: transform .2s ease, color .2s ease;
 }
 
+/* El botón de cuenta tiene fondo transparente: al pasar el cursor el nombre debe seguir visible */
+.account-dropdown .account-action:hover,
+.account-dropdown .account-action:focus-visible {
+    border-color: var(--ray);
+    background: rgba(242, 177, 52, .12);
+    color: var(--lime);
+}
+
+.account-dropdown .account-action:hover .account-action__chevron {
+    color: var(--ray);
+}
+
 .account-action[aria-expanded="true"] {
     border-color: var(--ray);
     background: rgba(242, 177, 52, .1);
