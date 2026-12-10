@@ -203,3 +203,8 @@
 
 /* ---------- Datos de ejemplo ---------- */
 .setup-demo-chip { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 3px 8px; border: 1px dashed rgba(242, 177, 52, .4); border-radius: 999px; color: rgba(242, 177, 52, .9); font-family: var(--font-data); font-size: 8px; letter-spacing: .1em; vertical-align: middle; }
+
+/* ---------- Visor 3D: etiquetas sobre la escena ---------- */
+.setup-viewer__labels { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+.setup-viewer__label { padding: 3px 8px; border: 1px solid rgba(242, 177, 52, .35); border-radius: 999px; background: rgba(11, 11, 14, .82); color: var(--ash); font-family: var(--font-data); font-size: 9px; letter-spacing: .04em; white-space: nowrap; pointer-events: auto; cursor: pointer; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: border-color .18s ease, color .18s ease, background .18s ease; }
+.setup-viewer__label:hover, .setup-viewer__label.is-active { border-color: var(--ray); background: rgba(242, 177, 52, .18); color: var(--lime); }

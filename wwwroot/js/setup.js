@@ -102,7 +102,8 @@ async function ensureViewer() {
         viewer = module.createSetupViewer(document.getElementById("setup-viewer-stage"), {
             onSelect: renderSelection,
             onPartsChange: renderSceneParts,
-            onHover: renderTooltip
+            onHover: renderTooltip,
+            labelText: (id, label) => describe3dItem(id)?.title ?? label
         });
         return viewer;
     });
@@ -216,11 +217,14 @@ document.addEventListener("click", (event) => {
     if (action && viewer) {
         const name = action.dataset.viewerAction;
         if (name === "reset") { viewer.reset(); return; }
+        if (name === "capture") { downloadCapture(); return; }
         const next = action.getAttribute("aria-pressed") !== "true";
         action.setAttribute("aria-pressed", String(next));
         if (name === "explode") viewer.setExploded(next);
         if (name === "rotate") viewer.setAutoRotate(next);
         if (name === "lights") viewer.setLights(next);
+        if (name === "focus") viewer.setFocus(next);
+        if (name === "labels") viewer.setLabels(next);
         return;
     }
 
@@ -262,3 +266,11 @@ document.getElementById("setup-part-3d").addEventListener("click", () => {
 });
 
 /* ---------- Inicio ---------- */
+
+/* ---------- Captura del visor ---------- */
+function downloadCapture() {
+    const link = document.createElement("a");
+    link.href = viewer.capture();
+    link.download = `mi-setup-${pendingViewer.mode === "room" ? "cuarto" : "torre"}.png`;
+    link.click();
+}

@@ -8,6 +8,11 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 
 const AMBER = 0xf2b134;
 const IVORY = 0xedeae3;
@@ -189,7 +194,7 @@ const textures = {
 /* ==========================================================================
    VISOR
    ========================================================================== */
-export function createSetupViewer(container, { onSelect, onPartsChange, onHover } = {}) {
+export function createSetupViewer(container, { onSelect, onPartsChange, onHover, labelText } = {}) {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -214,12 +219,29 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover 
     controls.dampingFactor = 0.08;
     controls.autoRotateSpeed = 0.8;
 
+    /* ---------- Post-proceso: brillo (bloom) en LED, RGB y pantallas ---------- */
+    // Render target con MSAA para no perder el antialiasing al pasar por el composer.
+    const composerTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    const composer = new EffectComposer(renderer, composerTarget);
+    composer.addPass(new RenderPass(scene, camera));
+    // Umbral > 1: solo brilla lo que emite luz (HDR), no las superficies iluminadas.
+    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.32, 0.35, 1.05);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+
+    /* ---------- Etiquetas 3D (HTML sobre la escena) ---------- */
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.domElement.className = "setup-viewer__labels";
+    container.prepend(labelRenderer.domElement);
+
     const state = {
         mode: null,
         exploded: false,
         explodeT: 0,
         selected: null,
         lights: true,
+        focus: false,
+        labels: false,
         running: false,
         frame: 0,
         tween: null
@@ -746,13 +768,76 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover 
         });
     }
 
+    /* ---------- Etiquetas ---------- */
+    /** Crea una etiqueta por pieza, anclada sobre su caja; se mueve con ella al explosionar. */
+    function buildLabels(s, mode) {
+        const lift = mode === "room" ? 0.05 : 0.3;
+        s.group.updateWorldMatrix(true, true);
+        s.parts.forEach((part) => {
+            const bounds = new THREE.Box3().setFromObject(part.object);
+            if (bounds.isEmpty()) return;
+            const top = new THREE.Vector3((bounds.min.x + bounds.max.x) / 2, bounds.max.y + lift, (bounds.min.z + bounds.max.z) / 2);
+
+            const element = document.createElement("button");
+            element.type = "button";
+            element.className = "setup-viewer__label";
+            element.textContent = labelText?.(part.id, part.label) ?? part.label;
+            element.addEventListener("click", (event) => { event.stopPropagation(); select(part.id); });
+
+            const label = new CSS2DObject(element);
+            label.center.set(0.5, 1);
+            label.position.copy(part.object.worldToLocal(top));
+            label.visible = false;
+            part.object.add(label);
+            part.labelObject = label;
+        });
+    }
+
+    /** El CSS2DRenderer no hereda la visibilidad del padre: se decide aquí cada cuadro. */
+    function updateLabels() {
+        Object.entries(scenes).forEach(([mode, s]) => s.parts.forEach((part) => {
+            if (!part.labelObject) return;
+            const focusHides = state.focus && state.selected && part.id !== state.selected;
+            part.labelObject.visible = state.labels && mode === state.mode && part.object.visible && !focusHides;
+        }));
+    }
+
+    /* ---------- Aislar: atenúa todo menos la pieza seleccionada ---------- */
+    function applyFade(part) {
+        forEachMaterial(part.object, (m) => {
+            const base = (m.userData.fadeBase ??= { opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite });
+            const faded = part.fade < 0.999;
+            const transparent = faded || base.transparent;
+            if (m.transparent !== transparent) { m.transparent = transparent; m.needsUpdate = true; }
+            m.depthWrite = faded ? false : base.depthWrite;
+            m.opacity = base.opacity * part.fade;
+        });
+        part.object.traverse((child) => {
+            if (!child.isMesh) return;
+            child.userData.castShadowBase ??= child.castShadow;
+            child.castShadow = part.fade > 0.5 && child.userData.castShadowBase;
+        });
+    }
+
+    function updateFade(dt) {
+        current().parts.forEach((part) => {
+            const goal = state.focus && state.selected && part.id !== state.selected ? 0.08 : 1;
+            part.fade ??= 1;
+            if (part.fade === goal) return;
+            part.fade = Math.abs(goal - part.fade) < 0.01 || reduceMotion ? goal : part.fade + (goal - part.fade) * Math.min(dt * 8, 1);
+            applyFade(part);
+        });
+    }
+
     function select(id, { animate = true } = {}) {
         const previous = state.selected && findPart(state.selected);
         if (previous) setHighlight(previous.object, false);
+        previous?.labelObject?.element.classList.remove("is-active");
 
         const part = id ? findPart(id) : null;
         state.selected = part ? part.id : null;
         outline.visible = Boolean(part);
+        part?.labelObject?.element.classList.add("is-active");
 
         if (part) {
             setHighlight(part.object, true);
@@ -782,9 +867,11 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover 
         if (state.mode === mode) return;
         if (state.selected) select(null);
         Object.values(scenes).forEach((s) => { s.group.visible = false; });
+        const isNew = !scenes[mode];
         scenes[mode] ??= mode === "room" ? buildRoomScene() : buildTowerScene();
         const s = scenes[mode];
         if (!s.group.parent) scene.add(s.group);
+        if (isNew) buildLabels(s, mode);
         s.group.visible = true;
         state.mode = mode;
 
@@ -856,6 +943,8 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover 
         const { clientWidth: w, clientHeight: h } = container;
         if (!w || !h) return;
         renderer.setSize(w, h);
+        composer.setSize(w, h);
+        labelRenderer.setSize(w, h);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
     }
@@ -915,8 +1004,11 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover 
             hoverEvent = null;
         }
 
+        updateFade(dt);
+        updateLabels();
         controls.update();
-        renderer.render(scene, camera);
+        composer.render();
+        labelRenderer.render(scene, camera);
     }
 
     return {
@@ -925,6 +1017,14 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover 
         setExploded(on) { state.exploded = on; },
         setAutoRotate(on) { controls.autoRotate = on && !reduceMotion; },
         setLights,
+        setFocus(on) { state.focus = on; },
+        setLabels(on) { state.labels = on; },
+        /** Devuelve la vista actual como PNG (data URL). Se renderiza y se lee en el mismo paso. */
+        capture() {
+            controls.update();
+            composer.render();
+            return renderer.domElement.toDataURL("image/png");
+        },
         reset() {
             select(null, { animate: false });
             const s = current();

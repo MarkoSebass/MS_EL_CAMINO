@@ -159,6 +159,15 @@
                         <button type="button" class="setup-viewer__tool" data-viewer-action="lights" aria-pressed="true" title="Iluminación RGB">
                             <i class="bi bi-lightbulb" aria-hidden="true"></i><span>RGB</span>
                         </button>
+                        <button type="button" class="setup-viewer__tool" data-viewer-action="focus" aria-pressed="false" title="Atenúa todo menos la pieza seleccionada">
+                            <i class="bi bi-eye" aria-hidden="true"></i><span>Aislar</span>
+                        </button>
+                        <button type="button" class="setup-viewer__tool" data-viewer-action="labels" aria-pressed="false" title="Mostrar el nombre de cada pieza">
+                            <i class="bi bi-tags" aria-hidden="true"></i><span>Etiquetas</span>
+                        </button>
+                        <button type="button" class="setup-viewer__tool" data-viewer-action="capture" title="Descargar una captura de la vista">
+                            <i class="bi bi-camera" aria-hidden="true"></i><span>Captura</span>
+                        </button>
                         <button type="button" class="setup-viewer__tool" data-viewer-action="reset" title="Reencuadrar cámara">
                             <i class="bi bi-bullseye" aria-hidden="true"></i><span>Centrar</span>
                         </button>
@@ -237,13 +246,14 @@
 </div>
 
 @section Scripts {
-    <script type="importmap">
+    @* "!" desactiva el tag helper de .NET, que si no quita el type="importmap". *@
+    <!script type="importmap">
         {
             "imports": {
                 "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                 "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
             }
         }
-    </script>
+    </!script>
     <script type="module" src="~/js/setup.js" asp-append-version="true"></script>
 }
