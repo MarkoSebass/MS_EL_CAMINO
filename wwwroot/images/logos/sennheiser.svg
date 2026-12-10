@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="sennheiser">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="60%" r="62%">
+      <stop offset="0" stop-color="#f2b134" stop-opacity=".13"/>
+      <stop offset="1" stop-color="#f2b134" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="light" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 .93  0 0 0 0 .92  0 0 0 0 .89  0 0 0 1 0"/></filter>
+  </defs>
+  <rect width="640" height="400" fill="#101012"/>
+  <rect width="640" height="400" fill="url(#glow)"/>
+  <g filter="url(#light)">
+    <svg x="130" y="120" width="380" height="160" viewBox="-0.48 2.52 24.96 18.96" preserveAspectRatio="xMidYMid meet" overflow="visible" fill="#000000"><path d="M0 3v18h24V3zm13.209 1.659c-1.428.548-2.799 1.757-3.905 4.182-.321.703-.925 2.062-1.2 2.67-2.224 4.882-3.364 5.932-6.72 5.932V4.35H13.15c.184-.011.235.25.06.309zm9.428 1.894V19.65H10.851c-.181.005-.227-.25-.055-.309 1.427-.548 2.798-1.757 3.904-4.182.321-.703.926-2.062 1.2-2.67 2.22-4.882 3.36-5.932 6.716-5.932z"/></svg>
+  </g>
+</svg>

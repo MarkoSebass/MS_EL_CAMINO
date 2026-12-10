@@ -1,0 +1,517 @@
+﻿@using System.Globalization
+@model MS_EL_CAMINO.ViewModels.GamingHubPageViewModel
+@{
+    ViewData["Title"] = "Gaming Hub";
+    var dashboard = Model.Dashboard;
+    var resumen = dashboard.Resumen;
+    var esAdmin = dashboard.EsAdmin;
+}
+
+<div class="gaming-hub container-xxl" id="gaming-hub" data-admin="@(esAdmin ? "true" : "false")">
+    <header class="gaming-hero">
+        <div class="gaming-hero__texture" aria-hidden="true"></div>
+
+        <div class="gaming-hero__copy">
+            <span class="gaming-eyebrow"><i class="bi bi-controller" aria-hidden="true"></i> EL CAMINO / GAMING HUB</span>
+            <h1>Mi historia<br />en <span>modo juego.</span></h1>
+            <p class="gaming-hero__lead">Mi recorrido a través de los videojuegos.</p>
+            <p class="gaming-hero__description">Un espacio donde se registran experiencias, aventuras y recuerdos construidos a través de los videojuegos.</p>
+            <a class="gaming-hero__action" href="#gaming-timeline">Explorar mi recorrido <i class="bi bi-arrow-down-right" aria-hidden="true"></i></a>
+        </div>
+
+        <div class="gaming-hero__emblem" aria-hidden="true">
+            <span class="gaming-hero__emblem-ring"></span>
+            <i class="bi bi-controller"></i>
+            <span class="gaming-hero__coordinates">PLAYER / 01</span>
+        </div>
+
+        <div class="gaming-hero__profile">
+            <span class="gaming-hero__profile-icon"><i class="bi bi-person-bounding-box" aria-hidden="true"></i></span>
+            <span><small>PERFIL GAMER</small><strong>Mi camino, a mi ritmo.</strong></span>
+        </div>
+    </header>
+
+    <section class="gaming-summary row row-cols-2 row-cols-lg-4 g-3" aria-label="Resumen gamer">
+        <div class="col"><article class="gaming-summary-card card gaming-summary-card--total">
+            <span class="gaming-summary-card__icon"><i class="bi bi-controller" aria-hidden="true"></i></span>
+            <span class="gaming-summary-card__label">JUEGOS TOTALES</span>
+            <strong data-summary="juegosTotales">@resumen.JuegosTotales</strong>
+            <span class="gaming-summary-card__detail">parte de mi recorrido</span>
+        </article></div>
+
+        <div class="col"><article class="gaming-summary-card card gaming-summary-card--completed">
+            <span class="gaming-summary-card__icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></span>
+            <span class="gaming-summary-card__label">COMPLETADOS</span>
+            <strong data-summary="completados">@resumen.Completados</strong>
+            <span class="gaming-summary-card__detail">aventuras concluidas</span>
+        </article></div>
+
+        <div class="col"><article class="gaming-summary-card card gaming-summary-card--playing">
+            <span class="gaming-summary-card__icon"><i class="bi bi-play-circle" aria-hidden="true"></i></span>
+            <span class="gaming-summary-card__label">JUGANDO</span>
+            <strong data-summary="actualmenteJugando">@resumen.ActualmenteJugando</strong>
+            <span class="gaming-summary-card__detail">en curso ahora</span>
+        </article></div>
+
+        <div class="col"><article class="gaming-summary-card card gaming-summary-card--pending">
+            <span class="gaming-summary-card__icon"><i class="bi bi-bookmark-star" aria-hidden="true"></i></span>
+            <span class="gaming-summary-card__label">PENDIENTES</span>
+            <strong data-summary="pendientes">@resumen.Pendientes</strong>
+            <span class="gaming-summary-card__detail">historias por comenzar</span>
+        </article></div>
+    </section>
+
+    <section class="gaming-feature-row row g-3" id="gaming-now">
+        <div class="col-12 col-xl-7"><article class="gaming-panel card gaming-now">
+            <div class="gaming-section-heading">
+                <div>
+                    <span class="gaming-eyebrow">EN ESTE MOMENTO</span>
+                    <h2>Actividad actual</h2>
+                </div>
+                <span class="gaming-live-badge"><i aria-hidden="true"></i> MI PARTIDA</span>
+            </div>
+            <div id="gaming-now-body" aria-live="polite"></div>
+        </article></div>
+
+        <div class="col-12 col-xl-5"><aside class="gaming-panel card gaming-profile">
+            <div class="gaming-section-heading">
+                <div>
+                    <span class="gaming-eyebrow">QUIÉN SOY CUANDO JUEGO</span>
+                    <h2>Perfil gamer</h2>
+                </div>
+                <i class="bi bi-person-vcard gaming-profile__heading-icon" aria-hidden="true"></i>
+            </div>
+            <div class="gaming-profile__identity" id="gaming-profile-identity"></div>
+            <div class="gaming-profile__stats" id="gaming-profile-stats"></div>
+            <div class="gaming-profile__block">
+                <span class="gaming-profile__label">GÉNEROS QUE MÁS JUEGO <small>por horas</small></span>
+                <div class="gaming-profile__genres" id="gaming-profile-genres"></div>
+            </div>
+            <div class="gaming-profile__block">
+                <span class="gaming-profile__label">DÓNDE JUEGO <small>juegos por plataforma</small></span>
+                <div class="gaming-profile__platforms" id="gaming-profile-platforms"></div>
+            </div>
+            <p class="gaming-profile__note"><i class="bi bi-stars" aria-hidden="true"></i> Se recalcula con cada sesión, avance o cambio en tu biblioteca.</p>
+        </aside></div>
+    </section>
+
+    <section class="gaming-section" id="gaming-timeline">
+        <div class="gaming-section-heading gaming-section-heading--large">
+            <div>
+                <span class="gaming-eyebrow">CADA AÑO, UNA NUEVA PARTIDA</span>
+                <h2>Mi timeline gamer</h2>
+                <p>Los juegos que se han sumado a mi recorrido, etapa por etapa.</p>
+            </div>
+            <span class="gaming-section-index">01 / EL RECORRIDO</span>
+        </div>
+        <div class="gaming-timeline" id="gaming-timeline-list"></div>
+        <p class="gaming-section-footnote"><i class="bi bi-info-circle" aria-hidden="true"></i> Cada juego se ubica en el año en que lo terminaste o, si sigue en curso, en el que empezaste a jugarlo.</p>
+    </section>
+
+    <section class="gaming-section" id="gaming-library">
+        <div class="gaming-section-heading gaming-section-heading--large">
+            <div>
+                <span class="gaming-eyebrow">EXPLORADOR DE COLECCIÓN</span>
+                <h2>Mi biblioteca</h2>
+                <p>Busca, filtra por estado o deja que la ruleta elija tu próxima partida.</p>
+            </div>
+            <div class="gaming-heading-actions">
+                <button type="button" class="gaming-roulette-btn" data-action="roulette">
+                    <i class="bi bi-dice-5" aria-hidden="true"></i> ¿Qué juego hoy?
+                </button>
+            </div>
+        </div>
+
+        <div class="gaming-library-toolbar">
+            <div class="gaming-search-box">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" id="gaming-search-input" class="gaming-search-input" placeholder="Buscar por título, plataforma o género..." aria-label="Buscar juego" />
+            </div>
+            <select id="gaming-status-filter" class="gaming-filter-select" aria-label="Filtrar por estado">
+                <option value="TODOS">Todos los estados</option>
+                <option value="JUGANDO">Jugando</option>
+                <option value="COMPLETADO">Completado</option>
+                <option value="PENDIENTE">Pendiente</option>
+                <option value="ABANDONADO">Abandonado</option>
+            </select>
+            <span class="gaming-library-count" id="gaming-library-count" aria-live="polite"></span>
+        </div>
+
+        <div class="gaming-library-grid row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3" id="gaming-library-grid"></div>
+        <nav class="gaming-pager" id="gaming-library-pager" aria-label="Paginación de la biblioteca" hidden></nav>
+    </section>
+
+    <section class="gaming-feature-row gaming-feature-row--lower row g-3" id="gaming-hall">
+        <div class="col-12 col-xl-5"><article class="gaming-panel card gaming-hall">
+            <div class="gaming-section-heading">
+                <div>
+                    <span class="gaming-eyebrow">MIS FAVORITOS, MIS REGLAS</span>
+                    <h2>Hall of Fame</h2>
+                </div>
+                <span class="gaming-hall__personal"><i class="bi bi-heart" aria-hidden="true"></i> TOP PERSONAL</span>
+            </div>
+            <div class="gaming-podium" id="gaming-hall-podium" aria-label="Podio de tus juegos mejor calificados"></div>
+            <div class="gaming-hall__list" id="gaming-hall-list"></div>
+            <p class="gaming-panel-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Según tu calificación personal; en empate gana el que más horas te acompañó.</p>
+        </article></div>
+
+        <div class="col-12 col-xl-7"><article class="gaming-panel card gaming-achievements">
+            <div class="gaming-section-heading">
+                <div>
+                    <span class="gaming-eyebrow">MOMENTOS QUE RECUERDO</span>
+                    <h2>Logros personales</h2>
+                </div>
+                <div class="gaming-achievements__score" id="gaming-achievements-score" aria-live="polite"></div>
+            </div>
+            <div class="gaming-achievements__next" id="gaming-achievements-next" aria-live="polite"></div>
+            <div class="gaming-achievements__grid" id="gaming-achievements-grid"></div>
+            <p class="gaming-panel-note"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Se actualizan solos con cada sesión, avance, cambio de estado o calificación que registres.</p>
+        </article></div>
+    </section>
+
+    <section class="gaming-section gaming-upcoming" id="gaming-future">
+        <div class="gaming-section-heading gaming-section-heading--large">
+            <div>
+                <span class="gaming-eyebrow">EL PRÓXIMO CAPÍTULO TODAVÍA NO ESCRITO</span>
+                <h2>Próximas aventuras</h2>
+                <p>Lo que sueño tener y lo que ya espera su turno para ser jugado.</p>
+            </div>
+            <span class="gaming-upcoming__stamp"><i class="bi bi-bookmark-star" aria-hidden="true"></i> <span id="gaming-future-count">EN EL HORIZONTE</span></span>
+        </div>
+
+        <div class="gaming-upcoming__shelf" id="gaming-future-grid" aria-live="polite"></div>
+    </section>
+
+    <div id="gaming-session-hud" class="gaming-session-hud" role="status" aria-live="polite" hidden></div>
+    <div id="gaming-toast-container" class="gaming-toast-container" aria-live="polite"></div>
+
+    @if (esAdmin)
+    {
+        <form id="gaming-antiforgery-form" hidden>@Html.AntiForgeryToken()</form>
+    }
+</div>
+
+@* ======================================================================
+   MODAL PRINCIPAL: ficha / editar / registrar / confirmaciones
+   ====================================================================== *@
+<div class="modal fade gaming-dialog" id="gaming-game-modal" tabindex="-1" aria-labelledby="gaming-game-title" aria-hidden="true" data-mode="details">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <span class="gaming-dialog__kicker"><i class="bi bi-controller" aria-hidden="true" id="gaming-game-kicker-icon"></i><span id="gaming-game-kicker">FICHA DEL JUEGO / TU RECORRIDO</span></span>
+                    <h2 class="modal-title" id="gaming-game-title"></h2>
+                    <p class="gaming-dialog__subtitle" id="gaming-game-subtitle"></p>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="modal-body">
+                @* ---------- Ficha ---------- *@
+                <div class="gaming-dialog__layout" data-panel="details">
+                    <div class="gaming-dialog__visual">
+                        <span class="gaming-dialog__visual-label"><i class="bi bi-controller" aria-hidden="true"></i> <span id="gaming-detail-location">PARTIDA DE TU RECORRIDO</span></span>
+                        <span class="gaming-dialog__visual-orbit" aria-hidden="true"></span>
+                        <img id="gaming-detail-image" alt="" hidden />
+                        <div class="gaming-dialog__placeholder" id="gaming-detail-placeholder" aria-hidden="true"><i class="bi bi-controller"></i></div>
+                        <span class="gaming-dialog__visual-caption"><span>EL CAMINO</span><span id="gaming-detail-caption"></span></span>
+                    </div>
+
+                    <div class="gaming-dialog__information">
+                        <div class="gaming-dialog__chips">
+                            <span class="gaming-status-badge" id="gaming-detail-status"></span>
+                            <span class="gaming-dialog__type" id="gaming-detail-type"></span>
+                        </div>
+
+                        <div class="gaming-dialog__progress" id="gaming-detail-progress">
+                            <div class="gaming-progress__heading"><span>Progreso de la aventura</span><span id="gaming-detail-progress-value"></span></div>
+                            <div class="gaming-progress__track"><div class="gaming-progress__fill" id="gaming-detail-progress-fill"></div></div>
+                        </div>
+
+                        <span class="gaming-dialog__section-label">FICHA PERSONAL <i class="bi bi-journal-text" aria-hidden="true"></i></span>
+                        <dl class="gaming-dialog__list" id="gaming-detail-list"></dl>
+
+                        <p class="gaming-dialog__note" id="gaming-detail-wish-note" hidden>
+                            <i class="bi bi-stars" aria-hidden="true"></i>
+                            <span>Este juego está en tus próximas aventuras. Cuando lo consigas, muévelo a tu biblioteca para empezar a registrar tu partida.</span>
+                        </p>
+
+                        @if (esAdmin)
+                        {
+                            <div class="gaming-dialog__admin-panel" id="gaming-detail-admin">
+                                <span class="gaming-dialog__section-label">ESTADO DE LA PARTIDA <i class="bi bi-arrow-repeat" aria-hidden="true"></i></span>
+                                <div class="gaming-status-picker" role="group" aria-label="Cambiar estado del juego">
+                                    <button type="button" data-status="PENDIENTE"><i class="bi bi-hourglass-split" aria-hidden="true"></i>Pendiente</button>
+                                    <button type="button" data-status="JUGANDO"><i class="bi bi-play-circle" aria-hidden="true"></i>Jugando</button>
+                                    <button type="button" data-status="COMPLETADO"><i class="bi bi-check2-circle" aria-hidden="true"></i>Completado</button>
+                                    <button type="button" data-status="ABANDONADO"><i class="bi bi-pause-circle" aria-hidden="true"></i>Abandonado</button>
+                                </div>
+
+                                <span class="gaming-dialog__section-label">REGISTRO RÁPIDO <i class="bi bi-lightning-charge" aria-hidden="true"></i></span>
+                                <div class="gaming-dialog__quick-actions">
+                                    <button type="button" class="gaming-chip-btn" data-quick-hours="1" data-quick-progress="0">
+                                        <span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span><i class="bi bi-clock-history" aria-hidden="true"></i>+1 h
+                                    </button>
+                                    <button type="button" class="gaming-chip-btn" data-quick-hours="0" data-quick-progress="10">
+                                        <span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span><i class="bi bi-graph-up-arrow" aria-hidden="true"></i>+10 %
+                                    </button>
+                                    <button type="button" class="gaming-chip-btn gaming-chip-btn--accent" data-action="start-session">
+                                        <i class="bi bi-play-fill" aria-hidden="true"></i>Sesión en vivo
+                                    </button>
+                                </div>
+                                <div class="gaming-dialog__error" id="gaming-detail-error" role="alert" hidden></div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                @if (esAdmin)
+                {
+                    @* ---------- Editar partida (lo propio del Gaming Hub; la ficha del juego se edita en el catálogo) ---------- *@
+                    <form id="gaming-game-form" class="gaming-dialog__form" data-panel="form" novalidate>
+                        <div class="gaming-edit-intro">
+                            <span class="gaming-edit-intro__icon"><i class="bi bi-joystick" aria-hidden="true"></i></span>
+                            <div>
+                                <span class="gaming-edit-intro__eyebrow">TU PARTIDA</span>
+                                <p>Ajusta cómo va tu aventura. Título, plataforma, categoría y portada se editan desde el catálogo.</p>
+                            </div>
+                            <span class="gaming-edit-intro__product" id="gaming-form-intro-product"></span>
+                        </div>
+
+                        <fieldset class="gaming-form-section">
+                            <legend><i class="bi bi-activity" aria-hidden="true"></i> ESTADO Y AVANCE</legend>
+                            <div class="gaming-form-grid">
+                                <label>
+                                    <span class="gaming-field-label"><i class="bi bi-activity" aria-hidden="true"></i>Estado</span>
+                                    <select class="form-select" name="estado" required>
+                                        <option value="PENDIENTE">Pendiente</option>
+                                        <option value="JUGANDO">Jugando</option>
+                                        <option value="COMPLETADO">Completado</option>
+                                        <option value="ABANDONADO">Abandonado</option>
+                                    </select>
+                                </label>
+                                <label>
+                                    <span class="gaming-field-label"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i>Progreso <span class="gaming-field-label__optional">0 – 100 %</span></span>
+                                    <input class="form-control" name="progreso" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="0" />
+                                </label>
+                                <label>
+                                    <span class="gaming-field-label"><i class="bi bi-clock-history" aria-hidden="true"></i>Horas jugadas</span>
+                                    <input class="form-control" name="horasJugadas" type="number" min="0" step="0.1" inputmode="decimal" placeholder="0" />
+                                </label>
+                                <label>
+                                    <span class="gaming-field-label"><i class="bi bi-star" aria-hidden="true"></i>Calificación <span class="gaming-field-label__optional">0 – 10</span></span>
+                                    <input class="form-control" name="calificacionPersonal" type="number" min="0" max="10" step="0.5" inputmode="decimal" placeholder="Sin calificar" />
+                                </label>
+                            </div>
+                            <p class="gaming-form-hint" id="gaming-form-status-hint" hidden></p>
+                        </fieldset>
+
+                        <fieldset class="gaming-form-section">
+                            <legend><i class="bi bi-calendar-range" aria-hidden="true"></i> FECHAS DE JUEGO</legend>
+                            <div class="gaming-form-grid">
+                                <label>
+                                    <span class="gaming-field-label"><i class="bi bi-calendar-event" aria-hidden="true"></i>Fecha de inicio</span>
+                                    <input class="form-control" name="fechaInicio" type="date" />
+                                </label>
+                                <label>
+                                    <span class="gaming-field-label"><i class="bi bi-calendar-check" aria-hidden="true"></i>Fecha de fin</span>
+                                    <input class="form-control" name="fechaFin" type="date" />
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <div class="gaming-dialog__error" id="gaming-form-error" role="alert" hidden></div>
+                    </form>
+
+                    @* ---------- Confirmación (cambio de estado, adquirido) ---------- *@
+                    <div class="gaming-confirm" id="gaming-confirm-panel" data-panel="confirm" data-variant="status">
+                        <div class="gaming-confirm__heading">
+                            <span class="gaming-confirm__icon"><i class="bi bi-arrow-repeat" aria-hidden="true" id="gaming-confirm-icon"></i></span>
+                            <span class="gaming-confirm__eyebrow" id="gaming-confirm-eyebrow"></span>
+                            <h3 id="gaming-confirm-title"></h3>
+                            <p id="gaming-confirm-text"></p>
+                        </div>
+                        <div class="gaming-confirm__product">
+                            <span class="gaming-confirm__thumb" id="gaming-confirm-thumb"><i class="bi bi-controller" aria-hidden="true"></i></span>
+                            <span class="gaming-confirm__copy"><small id="gaming-confirm-product-label">JUEGO</small><strong id="gaming-confirm-product"></strong></span>
+                            <span class="gaming-confirm__transition" id="gaming-confirm-transition" hidden>
+                                <span class="gaming-status-badge" id="gaming-confirm-from"></span>
+                                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                                <span class="gaming-status-badge" id="gaming-confirm-to"></span>
+                            </span>
+                        </div>
+                        <p class="gaming-confirm__note" id="gaming-confirm-note"><i class="bi bi-info-circle" aria-hidden="true"></i><span></span></p>
+                        <div class="gaming-dialog__error gaming-confirm__error" id="gaming-confirm-error" role="alert" hidden></div>
+                        <div class="gaming-confirm__actions">
+                            <button type="button" class="btn gaming-btn gaming-btn--secondary" id="gaming-confirm-cancel">Cancelar</button>
+                            <button type="button" class="btn gaming-btn gaming-btn--primary" id="gaming-confirm-accept">
+                                <span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+                                <i class="bi bi-check2" aria-hidden="true" id="gaming-confirm-accept-icon"></i>
+                                <span id="gaming-confirm-accept-label">Confirmar</span>
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="modal-footer gaming-dialog__footer">
+                @if (esAdmin)
+                {
+                    <div class="gaming-dialog__actions" data-footer="details">
+                        <button type="button" class="btn gaming-btn gaming-btn--primary" data-action="edit">
+                            <i class="bi bi-joystick" aria-hidden="true"></i> Editar partida
+                        </button>
+                        <button type="button" class="btn gaming-btn gaming-btn--success" data-action="acquire" hidden>
+                            <i class="bi bi-bag-check-fill" aria-hidden="true"></i> Ya lo tengo
+                        </button>
+                    </div>
+                    <div class="gaming-dialog__actions gaming-dialog__actions--end" data-footer="form">
+                        <button type="button" class="btn gaming-btn gaming-btn--secondary" data-action="cancel-form">Cancelar</button>
+                        <button type="button" class="btn gaming-btn gaming-btn--primary" data-action="save-form">
+                            <span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+                            <i class="bi bi-check2" aria-hidden="true"></i>
+                            <span>Guardar partida</span>
+                        </button>
+                    </div>
+                }
+                <button type="button" class="btn gaming-dialog__close-action" data-footer="details" data-bs-dismiss="modal">
+                    <span class="gaming-dialog__close-icon"><i class="bi bi-check2" aria-hidden="true"></i></span>
+                    <span>Cerrar ficha</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ======================================================================
+   RULETA GAMER
+   ====================================================================== *@
+<div class="modal fade gaming-dialog gaming-dialog--compact" id="gaming-roulette-modal" tabindex="-1" aria-labelledby="gaming-roulette-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <span class="gaming-dialog__kicker"><i class="bi bi-dice-5" aria-hidden="true"></i><span>RULETA GAMER / ¿QUÉ JUGAMOS HOY?</span></span>
+                    <h2 class="modal-title" id="gaming-roulette-title">Girando la ruleta...</h2>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="gaming-roulette" id="gaming-roulette-slot" aria-live="polite">
+                    <span class="gaming-roulette__cover" id="gaming-roulette-cover"><i class="bi bi-controller" aria-hidden="true"></i></span>
+                    <span class="gaming-game-platform" id="gaming-roulette-platform"></span>
+                    <strong class="gaming-roulette__title" id="gaming-roulette-game"></strong>
+                    <span class="gaming-roulette__genre" id="gaming-roulette-genre"></span>
+                </div>
+                <p class="gaming-dialog__note gaming-roulette__note" id="gaming-roulette-note"><i class="bi bi-info-circle" aria-hidden="true"></i><span></span></p>
+            </div>
+            <div class="modal-footer gaming-dialog__footer gaming-dialog__footer--center" id="gaming-roulette-actions" hidden>
+                <button type="button" class="btn gaming-btn gaming-btn--secondary" data-action="respin"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Girar de nuevo</button>
+                <button type="button" class="btn gaming-btn gaming-btn--secondary" data-action="roulette-detail"><i class="bi bi-journal-text" aria-hidden="true"></i> Ver ficha</button>
+                @if (esAdmin)
+                {
+                    <button type="button" class="btn gaming-btn gaming-btn--primary" data-action="roulette-play"><i class="bi bi-play-fill" aria-hidden="true"></i> ¡Jugar ahora!</button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (esAdmin)
+{
+    @* ==================================================================
+       RESUMEN DE SESIÓN EN VIVO
+       ================================================================== *@
+    <div class="modal fade gaming-dialog gaming-dialog--compact" id="gaming-session-modal" tabindex="-1" aria-labelledby="gaming-session-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <span class="gaming-dialog__kicker"><i class="bi bi-stopwatch" aria-hidden="true"></i><span>SESIÓN EN VIVO / RESUMEN</span></span>
+                        <h2 class="modal-title" id="gaming-session-title"></h2>
+                        <p class="gaming-dialog__subtitle">Revisa el tiempo y cuánto avanzaste antes de guardarlo en tu historia.</p>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="gaming-session-form" novalidate>
+                        <div class="gaming-session-stats">
+                            <div><small>TIEMPO EN EL RELOJ</small><strong id="gaming-session-elapsed">00:00:00</strong></div>
+                            <label>
+                                <small>HORAS A REGISTRAR</small>
+                                <input class="form-control" name="horasJugadas" type="number" min="0.1" max="24" step="0.1" required inputmode="decimal" />
+                            </label>
+                        </div>
+                        <div class="gaming-session-progress">
+                            <div class="gaming-progress__heading">
+                                <span>¿Cuánto avanzaste?</span>
+                                <span><strong id="gaming-session-progress-value">+5 %</strong> · <span id="gaming-session-progress-total"></span></span>
+                            </div>
+                            <input class="form-range" name="progresoSumar" type="range" min="0" max="50" step="5" value="5" aria-label="Avance de la sesión" />
+                        </div>
+                        <label class="gaming-check">
+                            <input type="checkbox" name="marcarCompletado" />
+                            <span><strong>Terminé el juego</strong><small>Se marcará como completado con fecha de hoy.</small></span>
+                        </label>
+                        <div class="gaming-dialog__error" id="gaming-session-error" role="alert" hidden></div>
+                    </form>
+                </div>
+                <div class="modal-footer gaming-dialog__footer gaming-dialog__footer--end">
+                    <button type="button" class="btn gaming-btn gaming-btn--secondary" data-bs-dismiss="modal">Seguir jugando</button>
+                    <button type="button" class="btn gaming-btn gaming-btn--primary" data-action="save-session">
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+                        <i class="bi bi-save2" aria-hidden="true"></i> Guardar sesión
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ==================================================================
+       CONFIRMACIÓN SIMPLE (descartar sesión)
+       ================================================================== *@
+    <div class="modal fade gaming-alert-modal" id="gaming-alert-modal" tabindex="-1" aria-labelledby="gaming-alert-title" aria-describedby="gaming-alert-text" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <span class="gaming-alert-modal__step"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> <span id="gaming-alert-eyebrow">CONFIRMAR</span></span>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <span class="gaming-alert-modal__icon"><i class="bi bi-stopwatch" aria-hidden="true"></i></span>
+                    <h2 id="gaming-alert-title"></h2>
+                    <p id="gaming-alert-text"></p>
+                </div>
+                <div class="gaming-alert-modal__footer">
+                    <button type="button" class="btn gaming-btn gaming-btn--secondary" data-bs-dismiss="modal" id="gaming-alert-cancel">Cancelar</button>
+                    <button type="button" class="btn gaming-btn gaming-btn--danger" id="gaming-alert-accept">Confirmar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* ======================================================================
+   ÉXITO
+   ====================================================================== *@
+<div class="modal fade gaming-success-modal" id="gaming-success-modal" tabindex="-1" aria-labelledby="gaming-success-title" aria-describedby="gaming-success-message" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-body">
+                <span class="gaming-success-modal__icon"><i class="bi bi-check2" aria-hidden="true" id="gaming-success-icon"></i></span>
+                <span class="gaming-success-modal__eyebrow" id="gaming-success-eyebrow">CAMBIOS GUARDADOS</span>
+                <h2 id="gaming-success-title">¡Actualización exitosa!</h2>
+                <p id="gaming-success-message" aria-live="polite"></p>
+                <button type="button" class="btn gaming-success-modal__button" data-bs-dismiss="modal">
+                    <i class="bi bi-check-lg me-2" aria-hidden="true"></i>Continuar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="gaming-hub-data">@Html.Raw(Json.Serialize(dashboard))</script>
+
+@section Scripts {
+    <script src="~/js/gaming-hub.js" asp-append-version="true"></script>
+}

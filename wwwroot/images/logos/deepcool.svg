@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="deepcool">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="60%" r="62%">
+      <stop offset="0" stop-color="#f2b134" stop-opacity=".13"/>
+      <stop offset="1" stop-color="#f2b134" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="light" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 .93  0 0 0 0 .92  0 0 0 0 .89  0 0 0 1 0"/></filter>
+  </defs>
+  <rect width="640" height="400" fill="#101012"/>
+  <rect width="640" height="400" fill="url(#glow)"/>
+  <g>
+    <svg x="130" y="120" width="380" height="160" viewBox="2.566 -0.48 18.868 24.96" preserveAspectRatio="xMidYMid meet" overflow="visible" fill="#068584"><path d="M12 12v3.046H3.046V6h6V0H12v9.046H6.092V12H12Zm8.954 3.046V18h-5.908v6H12v-8.954h8.954Z"/></svg>
+  </g>
+</svg>

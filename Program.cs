@@ -56,6 +56,7 @@ builder.Services.AddResponseCompression(options =>
 });
 builder.Services.AddSignalR();
 builder.Services.AddScoped<IPasswordHasherService, PasswordHasherService>();
+builder.Services.AddScoped<IGamingHubService, GamingHubService>();
 builder.Services.AddHttpClient<IStorageService, SupabaseStorageService>();
 
 // ============================================================================
@@ -84,6 +85,17 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             context.Response.Redirect(context.RedirectUri);
             return Task.CompletedTask;
         };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            // Los endpoints de API responden 403 (p. ej. falta el rol ADMIN) en vez de redirigir al login
+            if (context.Request.Path.StartsWithSegments("/api"))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            }
+            context.Response.Redirect(context.RedirectUri);
+            return Task.CompletedTask;
+        };
     });
 
 builder.Services.AddAuthorization();
@@ -107,7 +119,10 @@ builder.Services.AddSwaggerGen(options =>
     {
         Title = "EL CAMINO API",
         Version = "v1",
-        Description = "EL CAMINO es una API para consultar y administrar tu colección tecnológica y tus futuras adquisiciones. Inicia sesión en la aplicación para acceder a las rutas protegidas. Las operaciones administrativas de escritura requieren el rol ADMIN y el token antifalsificación X-CSRF-TOKEN, que se obtiene en GET /api/catalogo/antiforgery. Los recursos del catálogo se limitan al usuario autenticado.",
+        Description = "EL CAMINO es una API para consultar y administrar tu colección tecnológica, tus futuras adquisiciones y tu biblioteca de videojuegos. " +
+            "Inicia sesión en la aplicación para acceder a las rutas protegidas. Las operaciones administrativas de escritura requieren el rol ADMIN " +
+            "y el token antifalsificación X-CSRF-TOKEN, que se obtiene en GET /api/catalogo/antiforgery o GET /api/gaming-hub/antiforgery. " +
+            "Los recursos se limitan al usuario autenticado.",
         Contact = new OpenApiContact
         {
             Name = "El Camino Team",
@@ -119,11 +134,13 @@ builder.Services.AddSwaggerGen(options =>
         var controller = api.ActionDescriptor.RouteValues.TryGetValue("controller", out var value)
             ? value
             : null;
-        var tag = string.Equals(controller, "Auth", StringComparison.OrdinalIgnoreCase)
-            ? "LOGIN"
-            : controller?.StartsWith("Catalogo", StringComparison.OrdinalIgnoreCase) == true
-                ? "CATÁLOGO TECNOLÓGICO"
-                : controller ?? "API";
+        var tag = controller switch
+        {
+            _ when string.Equals(controller, "Auth", StringComparison.OrdinalIgnoreCase) => "LOGIN",
+            _ when controller?.StartsWith("Catalogo", StringComparison.OrdinalIgnoreCase) == true => "CATÁLOGO TECNOLÓGICO",
+            _ when controller?.StartsWith("GamingHub", StringComparison.OrdinalIgnoreCase) == true => "GAMING HUB",
+            _ => controller ?? "API"
+        };
         return [tag];
     });
     var xmlDocumentation = Path.Combine(
@@ -175,6 +192,12 @@ app.UseSwaggerUI(c =>
 
 app.UseResponseCompression();
 app.UseHttpsRedirection();
+
+// Páginas de error con la identidad del sitio (404, 403…), salvo en la API, que responde JSON
+app.UseWhen(
+    context => !context.Request.Path.StartsWithSegments("/api"),
+    branch => branch.UseStatusCodePagesWithReExecute("/Home/Error", "?code={0}"));
+
 app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
@@ -191,11 +214,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 // ============================================================================
-// 7. ENRUTAMIENTO (El Login es la primera pantalla del sistema)
+// 7. ENRUTAMIENTO (La página de inicio es pública; Catálogo, Setup y Gaming Hub exigen sesión)
 // ============================================================================
 app.MapHub<CatalogoHub>("/hubs/catalogo");
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Login}/{action=Index}/{id?}");
+    pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();

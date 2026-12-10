@@ -282,6 +282,39 @@
         border-color: var(--color-primary);
         box-shadow: 0 0 0 3px rgba(242, 177, 52, .14);
         background-color: var(--pitch);
+        color: var(--color-text);
+    }
+
+    /* Texto legible al escribir: Bootstrap pinta el foco con su color oscuro por defecto */
+    .login-card .form-control,
+    .login-card .form-control:focus {
+        color: #f5f1e8;
+        -webkit-text-fill-color: #f5f1e8;
+        caret-color: var(--ray);
+        font-weight: 500;
+        letter-spacing: .02em;
+    }
+
+    .login-card .form-control::placeholder {
+        color: rgba(237, 234, 227, .38);
+        -webkit-text-fill-color: rgba(237, 234, 227, .38);
+        font-weight: 400;
+        text-transform: none;
+        opacity: 1;
+    }
+
+    /* Autocompletado del navegador: mantiene el fondo oscuro y el texto claro */
+    .login-card .form-control:-webkit-autofill,
+    .login-card .form-control:-webkit-autofill:hover,
+    .login-card .form-control:-webkit-autofill:focus {
+        -webkit-text-fill-color: #f5f1e8;
+        caret-color: var(--ray);
+        box-shadow: 0 0 0 1000px var(--asphalt) inset;
+        transition: background-color 9999s ease-out 0s;
+    }
+
+    .input-container:focus-within .input-icon {
+        color: var(--ray);
     }
 
     .toggle-password {
