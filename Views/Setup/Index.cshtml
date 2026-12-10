@@ -1,0 +1,461 @@
+@{
+    ViewData["Title"] = "Mi Setup PC";
+
+    // Espacio reservado para un reporte BI (Power BI u otro). Cuando el reporte exista,
+    // basta con completar data-bi-src con la URL de inserción y setup.js lo carga en un iframe.
+    void BiSlot(string id, string index, string title, string description, string[] kpis, string src = "")
+    {
+        <article class="setup-bi" data-bi-slot="@id" data-bi-src="@src" aria-labelledby="bi-title-@id">
+            <header class="setup-bi__header">
+                <div>
+                    <span class="gaming-eyebrow"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> ESPACIO BI / @index</span>
+                    <h3 id="bi-title-@id">@title</h3>
+                </div>
+                <span class="setup-bi__status"><i aria-hidden="true"></i> REPORTE PENDIENTE</span>
+            </header>
+            <div class="setup-bi__frame">
+                <div class="setup-bi__placeholder" aria-hidden="true">
+                    <span class="setup-bi__bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                    <span class="setup-bi__line"></span>
+                </div>
+                <div class="setup-bi__message">
+                    <span class="setup-bi__icon"><i class="bi bi-pie-chart" aria-hidden="true"></i></span>
+                    <strong>Aquí vivirá tu reporte BI</strong>
+                    <p>@description</p>
+                </div>
+            </div>
+            <footer class="setup-bi__kpis">
+                <span>INDICADORES SUGERIDOS</span>
+                <ul>
+                    @foreach (var kpi in kpis)
+                    {
+                        <li>@kpi</li>
+                    }
+                </ul>
+            </footer>
+        </article>
+    }
+}
+
+<div class="gaming-hub setup-hub" id="setup-hub">
+    @* ==================================================================
+       HERO
+       ================================================================== *@
+    <header class="gaming-hero setup-hero">
+        <div class="gaming-hero__texture" aria-hidden="true"></div>
+
+        <div class="gaming-hero__copy">
+            <span class="gaming-eyebrow"><i class="bi bi-pc-display" aria-hidden="true"></i> EL CAMINO / MI SETUP PC</span>
+            <h1>Mi estación,<br />pieza a <span>pieza.</span></h1>
+            <p class="gaming-hero__lead">Cada componente tiene una razón de estar aquí.</p>
+            <p class="gaming-hero__description">La torre, los periféricos y el rincón de mi cuarto donde todo cobra vida. Explóralo por partes o ármalo en 3D.</p>
+            <div class="setup-hero__actions">
+                <button type="button" class="gaming-primary-btn" data-open-viewer="tower">
+                    <i class="bi bi-badge-3d" aria-hidden="true"></i> Abrir visor 3D
+                </button>
+                <a class="gaming-hero__action setup-hero__link" href="#setup-tower">Explorar la torre <i class="bi bi-arrow-down-right" aria-hidden="true"></i></a>
+            </div>
+        </div>
+
+        <button type="button" class="gaming-hero__emblem setup-hero__emblem" data-open-viewer="tower" aria-label="Abrir la torre en el visor 3D">
+            <span class="gaming-hero__emblem-ring" aria-hidden="true"></span>
+            <span class="setup-hero__cube" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+            </span>
+            <span class="gaming-hero__coordinates">BUILD / 01 · 3D</span>
+        </button>
+
+        <div class="gaming-hero__profile">
+            <span class="gaming-hero__profile-icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+            <span><small>ESTACIÓN / 01</small><strong>Mi cuarto · Lima, Perú</strong></span>
+        </div>
+
+        <span class="setup-hero__demo"><i class="bi bi-brush" aria-hidden="true"></i> VISTA DE DISEÑO · DATOS DE EJEMPLO</span>
+    </header>
+
+    @* ==================================================================
+       RESUMEN
+       ================================================================== *@
+    <section class="gaming-summary row row-cols-2 row-cols-lg-4 g-3" aria-label="Resumen del setup">
+        <div class="col"><article class="gaming-summary-card card">
+            <span class="gaming-summary-card__icon"><i class="bi bi-boxes" aria-hidden="true"></i></span>
+            <span class="gaming-summary-card__label">PIEZAS DEL SETUP</span>
+            <strong data-setup-summary="piezas">—</strong>
+            <span class="gaming-summary-card__detail" data-setup-summary="piezasDetalle">torre, periféricos y cuarto</span>
+        </article></div>
+        <div class="col"><article class="gaming-summary-card card gaming-summary-card--completed">
+            <span class="gaming-summary-card__icon"><i class="bi bi-wallet2" aria-hidden="true"></i></span>
+            <span class="gaming-summary-card__label">INVERSIÓN TOTAL</span>
+            <strong data-setup-summary="inversion">—</strong>
+            <span class="gaming-summary-card__detail">en piezas instaladas</span>
+        </article></div>
+        <div class="col"><article class="gaming-summary-card card gaming-summary-card--playing">
+            <span class="gaming-summary-card__icon"><i class="bi bi-lightning-charge" aria-hidden="true"></i></span>
+            <span class="gaming-summary-card__label">CONSUMO ESTIMADO</span>
+            <strong data-setup-summary="consumo">—</strong>
+            <span class="gaming-summary-card__detail" data-setup-summary="consumoDetalle">carga máxima de la torre</span>
+        </article></div>
+        <div class="col"><article class="gaming-summary-card card gaming-summary-card--pending">
+            <span class="gaming-summary-card__icon"><i class="bi bi-arrow-up-circle" aria-hidden="true"></i></span>
+            <span class="gaming-summary-card__label">PRÓXIMO UPGRADE</span>
+            <strong class="setup-summary__text" data-setup-summary="upgrade">—</strong>
+            <span class="gaming-summary-card__detail" data-setup-summary="upgradeDetalle">en el horizonte</span>
+        </article></div>
+    </section>
+
+    @* ==================================================================
+       01 · LA TORRE
+       ================================================================== *@
+    <section class="gaming-section" id="setup-tower">
+        <div class="gaming-section-heading gaming-section-heading--large">
+            <div>
+                <span class="gaming-eyebrow">EL CORAZÓN DEL SETUP</span>
+                <h2>Componentes de la torre</h2>
+                <p>Lo que hay dentro del gabinete. Toca una pieza para ver su ficha o ubícala en 3D.</p>
+            </div>
+            <div class="gaming-heading-actions">
+                <span class="gaming-section-index">01 / LA TORRE</span>
+                <button type="button" class="gaming-roulette-btn" data-open-viewer="tower">
+                    <i class="bi bi-box" aria-hidden="true"></i> Ver torre en 3D
+                </button>
+            </div>
+        </div>
+
+        <div class="row g-3 setup-tower">
+            <div class="col-12 col-xl-8">
+                <div class="setup-part-grid" id="setup-tower-grid" aria-live="polite"></div>
+            </div>
+            <div class="col-12 col-xl-4">
+                <aside class="gaming-panel card setup-build">
+                    <div class="gaming-section-heading">
+                        <div>
+                            <span class="gaming-eyebrow">HOJA DE ENSAMBLE</span>
+                            <h2>Salud del build</h2>
+                        </div>
+                        <i class="bi bi-clipboard2-check gaming-profile__heading-icon" aria-hidden="true"></i>
+                    </div>
+
+                    <div class="setup-power">
+                        <div class="gaming-progress__heading">
+                            <span>Consumo vs. fuente</span>
+                            <span id="setup-power-label"></span>
+                        </div>
+                        <div class="setup-power__track"><span id="setup-power-fill"></span><i class="setup-power__safe" aria-hidden="true"></i></div>
+                        <p class="setup-power__hint" id="setup-power-hint"></p>
+                    </div>
+
+                    <span class="gaming-dialog__section-label">COMPATIBILIDAD <i class="bi bi-diagram-3" aria-hidden="true"></i></span>
+                    <ul class="setup-checks" id="setup-compat-list"></ul>
+
+                    <span class="gaming-dialog__section-label">REPARTO DE LA INVERSIÓN <i class="bi bi-pie-chart" aria-hidden="true"></i></span>
+                    <div class="setup-split" id="setup-invest-split"></div>
+
+                    <p class="gaming-panel-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Valores calculados con los consumos y precios registrados en cada pieza.</p>
+                </aside>
+            </div>
+        </div>
+
+        @{ BiSlot("torre", "01", "Rendimiento de la torre",
+            "Temperaturas, FPS por juego y uso de CPU/GPU registrados en tus sesiones.",
+            new[] { "FPS promedio por juego", "Temperatura CPU / GPU", "Uso de VRAM", "Costo por punto de rendimiento" }); }
+    </section>
+
+    @* ==================================================================
+       02 · PERIFÉRICOS
+       ================================================================== *@
+    <section class="gaming-section" id="setup-peripherals">
+        <div class="gaming-section-heading gaming-section-heading--large">
+            <div>
+                <span class="gaming-eyebrow">LO QUE TOCO, VEO Y ESCUCHO</span>
+                <h2>Periféricos</h2>
+                <p>La interfaz entre la torre y yo: pantallas, control, audio y captura.</p>
+            </div>
+            <span class="gaming-section-index">02 / PERIFÉRICOS</span>
+        </div>
+
+        <div class="gaming-library-toolbar setup-filter" role="group" aria-label="Filtrar periféricos">
+            <button type="button" class="setup-filter__chip is-active" data-peripheral-filter="TODOS">Todos</button>
+            <button type="button" class="setup-filter__chip" data-peripheral-filter="PANTALLA"><i class="bi bi-display" aria-hidden="true"></i> Pantallas</button>
+            <button type="button" class="setup-filter__chip" data-peripheral-filter="CONTROL"><i class="bi bi-keyboard" aria-hidden="true"></i> Control</button>
+            <button type="button" class="setup-filter__chip" data-peripheral-filter="AUDIO"><i class="bi bi-headphones" aria-hidden="true"></i> Audio</button>
+            <button type="button" class="setup-filter__chip" data-peripheral-filter="CAPTURA"><i class="bi bi-camera-video" aria-hidden="true"></i> Captura</button>
+            <span class="gaming-library-count" id="setup-peripheral-count" aria-live="polite"></span>
+        </div>
+
+        <div class="setup-part-grid setup-part-grid--wide" id="setup-peripheral-grid" aria-live="polite"></div>
+
+        @{ BiSlot("perifericos", "02", "Uso de periféricos",
+            "Horas de uso, vida útil estimada y valor de cada periférico en el tiempo.",
+            new[] { "Horas de uso por equipo", "Vida útil restante", "Inversión por categoría", "Depreciación estimada" }); }
+    </section>
+
+    @* ==================================================================
+       03 · MI CUARTO
+       ================================================================== *@
+    <section class="gaming-section" id="setup-room">
+        <div class="gaming-section-heading gaming-section-heading--large">
+            <div>
+                <span class="gaming-eyebrow">DONDE TODO SE ENCIENDE</span>
+                <h2>La estación en mi cuarto</h2>
+                <p>Escritorio, ergonomía, luz, energía y ambiente: lo que hace que el setup funcione en el día a día.</p>
+            </div>
+            <div class="gaming-heading-actions">
+                <span class="gaming-section-index">03 / MI CUARTO</span>
+                <button type="button" class="gaming-roulette-btn" data-open-viewer="room">
+                    <i class="bi bi-house-door" aria-hidden="true"></i> Recorrer el cuarto en 3D
+                </button>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-12 col-xl-7">
+                <article class="gaming-panel card setup-plan">
+                    <div class="gaming-section-heading">
+                        <div>
+                            <span class="gaming-eyebrow">PLANO DEL CUARTO · VISTA SUPERIOR</span>
+                            <h2>Distribución</h2>
+                        </div>
+                        <span class="gaming-live-badge"><i aria-hidden="true"></i> 3.6 × 3.0 M</span>
+                    </div>
+
+                    <div class="setup-plan__canvas">
+                        <svg class="setup-plan__svg" viewBox="0 0 360 300" role="img" aria-labelledby="setup-plan-title">
+                            <title id="setup-plan-title">Plano del cuarto con la ubicación de cada zona del setup</title>
+                            <defs>
+                                <pattern id="setup-plan-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                                    <path d="M20 0H0V20" fill="none" stroke="rgba(255,255,255,.04)" stroke-width="1" />
+                                </pattern>
+                                <radialGradient id="setup-plan-glow" cx="50%" cy="0%" r="70%">
+                                    <stop offset="0%" stop-color="rgba(242,177,52,.28)" />
+                                    <stop offset="100%" stop-color="rgba(242,177,52,0)" />
+                                </radialGradient>
+                            </defs>
+                            <rect x="10" y="10" width="340" height="280" rx="4" fill="url(#setup-plan-grid)" />
+                            <rect x="10" y="10" width="340" height="280" rx="4" fill="none" stroke="rgba(237,234,227,.35)" stroke-width="3" />
+                            @* Ventana *@
+                            <line x1="250" y1="10" x2="330" y2="10" stroke="#9fc4e8" stroke-width="5" opacity=".55" />
+                            <text x="290" y="26" class="setup-plan__label" text-anchor="middle">VENTANA</text>
+                            @* Puerta *@
+                            <path d="M10 210 A60 60 0 0 1 70 270" fill="none" stroke="rgba(237,234,227,.25)" stroke-dasharray="4 4" />
+                            <line x1="10" y1="210" x2="10" y2="270" stroke="#050505" stroke-width="5" />
+                            <text x="30" y="285" class="setup-plan__label">PUERTA</text>
+                            @* Cama *@
+                            <rect x="215" y="150" width="125" height="130" rx="8" fill="rgba(255,255,255,.03)" stroke="rgba(237,234,227,.16)" />
+                            <rect x="225" y="160" width="105" height="28" rx="6" fill="rgba(255,255,255,.04)" stroke="rgba(237,234,227,.12)" />
+                            <text x="277" y="240" class="setup-plan__label" text-anchor="middle">CAMA</text>
+                            @* Zona de luz del escritorio *@
+                            <ellipse cx="105" cy="40" rx="120" ry="70" fill="url(#setup-plan-glow)" />
+                            @* Escritorio *@
+                            <rect x="25" y="18" width="160" height="62" rx="4" fill="rgba(242,177,52,.07)" stroke="rgba(242,177,52,.6)" />
+                            <rect x="55" y="22" width="62" height="7" rx="2" fill="rgba(237,234,227,.6)" />
+                            <rect x="125" y="24" width="38" height="6" rx="2" fill="rgba(237,234,227,.35)" transform="rotate(18 144 27)" />
+                            <rect x="65" y="50" width="44" height="12" rx="2" fill="rgba(237,234,227,.25)" />
+                            <rect x="135" y="40" width="36" height="34" rx="3" fill="rgba(242,177,52,.18)" stroke="rgba(242,177,52,.6)" />
+                            @* Silla *@
+                            <circle cx="86" cy="112" r="22" fill="rgba(255,255,255,.04)" stroke="rgba(237,234,227,.3)" />
+                            <rect x="66" y="128" width="40" height="8" rx="4" fill="rgba(237,234,227,.25)" />
+                            @* Estante *@
+                            <rect x="320" y="40" width="22" height="90" rx="3" fill="rgba(255,255,255,.03)" stroke="rgba(237,234,227,.2)" />
+                            <text x="331" y="146" class="setup-plan__label" text-anchor="middle">ESTANTE</text>
+                            @* Tomacorriente / red *@
+                            <rect x="14" y="96" width="8" height="18" rx="2" fill="rgba(74,222,128,.6)" />
+                            <rect x="14" y="140" width="8" height="12" rx="2" fill="rgba(159,196,232,.7)" />
+                        </svg>
+
+                        <div class="setup-plan__hotspots" id="setup-plan-hotspots"></div>
+                    </div>
+
+                    <div class="setup-plan__legend">
+                        <span><i class="setup-plan__dot setup-plan__dot--desk"></i> Zona de juego</span>
+                        <span><i class="setup-plan__dot setup-plan__dot--power"></i> Energía</span>
+                        <span><i class="setup-plan__dot setup-plan__dot--net"></i> Red</span>
+                        <span><i class="setup-plan__dot setup-plan__dot--light"></i> Luz natural</span>
+                    </div>
+                </article>
+            </div>
+
+            <div class="col-12 col-xl-5">
+                <aside class="gaming-panel card setup-ergo">
+                    <div class="gaming-section-heading">
+                        <div>
+                            <span class="gaming-eyebrow">CUIDARME MIENTRAS JUEGO</span>
+                            <h2>Checklist ergonómico</h2>
+                        </div>
+                        <div class="setup-ergo__score" id="setup-ergo-score" aria-live="polite"></div>
+                    </div>
+                    <ul class="setup-ergo__list" id="setup-ergo-list"></ul>
+                    <p class="gaming-panel-note"><i class="bi bi-heart-pulse" aria-hidden="true"></i> Referencias generales de ergonomía para sesiones largas frente a la pantalla.</p>
+                </aside>
+            </div>
+        </div>
+
+        <div class="setup-zones" id="setup-zones"></div>
+
+        @{ BiSlot("cuarto", "03", "Ambiente y energía del cuarto",
+            "Consumo eléctrico mensual del setup, horas de uso por franja y condiciones del ambiente.",
+            new[] { "kWh al mes y costo", "Horas de uso por día", "Temperatura del cuarto", "Uptime de la red" }); }
+    </section>
+
+    @* ==================================================================
+       04 · EVOLUCIÓN
+       ================================================================== *@
+    <section class="gaming-section" id="setup-evolution">
+        <div class="gaming-section-heading gaming-section-heading--large">
+            <div>
+                <span class="gaming-eyebrow">CÓMO LLEGÓ A SER LO QUE ES</span>
+                <h2>Evolución del setup</h2>
+                <p>Cada mejora, en el momento en que entró al camino. Y lo que viene después.</p>
+            </div>
+            <span class="gaming-section-index">04 / EL RECORRIDO</span>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-12 col-xl-7">
+                <div class="gaming-timeline" id="setup-timeline"></div>
+            </div>
+            <div class="col-12 col-xl-5">
+                <aside class="gaming-panel card setup-next">
+                    <div class="gaming-section-heading">
+                        <div>
+                            <span class="gaming-eyebrow">LISTA DE DESEOS</span>
+                            <h2>Próximos upgrades</h2>
+                        </div>
+                        <span class="gaming-hall__personal"><i class="bi bi-bookmark-star" aria-hidden="true"></i> <span id="setup-next-total"></span></span>
+                    </div>
+                    <ol class="setup-next__list" id="setup-next-list"></ol>
+                </aside>
+            </div>
+        </div>
+
+        @{ BiSlot("evolucion", "04", "Inversión en el tiempo",
+            "Cómo creció el setup año a año: inversión acumulada, upgrades y ganancia de rendimiento.",
+            new[] { "Inversión acumulada", "Upgrades por año", "Ganancia de rendimiento", "Presupuesto de upgrades" }); }
+    </section>
+
+    <div id="gaming-toast-container" class="gaming-toast-container" aria-live="polite"></div>
+</div>
+
+@* ======================================================================
+   VISOR 3D
+   ====================================================================== *@
+<div class="modal fade gaming-dialog setup-viewer" id="setup-viewer-modal" tabindex="-1" aria-labelledby="setup-viewer-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <span class="gaming-dialog__kicker"><i class="bi bi-badge-3d" aria-hidden="true"></i><span>VISOR 3D / EL CAMINO</span></span>
+                    <h2 class="modal-title" id="setup-viewer-title">Mi torre en 3D</h2>
+                    <p class="gaming-dialog__subtitle" id="setup-viewer-subtitle">Arrastra para girar, rueda para acercar, clic en una pieza para inspeccionarla.</p>
+                </div>
+                <div class="setup-viewer__modes" role="tablist" aria-label="Escena del visor">
+                    <button type="button" role="tab" class="setup-viewer__mode is-active" data-viewer-mode="tower" aria-selected="true"><i class="bi bi-pc" aria-hidden="true"></i> Torre</button>
+                    <button type="button" role="tab" class="setup-viewer__mode" data-viewer-mode="room" aria-selected="false"><i class="bi bi-house-door" aria-hidden="true"></i> Cuarto</button>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="modal-body setup-viewer__body">
+                <div class="setup-viewer__stage" id="setup-viewer-stage">
+                    <div class="setup-viewer__loading" id="setup-viewer-loading">
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        <span>Ensamblando la escena…</span>
+                    </div>
+                    <div class="setup-viewer__tooltip" id="setup-viewer-tooltip" hidden></div>
+                    <div class="setup-viewer__toolbar" role="toolbar" aria-label="Controles del visor">
+                        <button type="button" class="setup-viewer__tool" data-viewer-action="explode" aria-pressed="false" title="Vista explosionada">
+                            <i class="bi bi-arrows-angle-expand" aria-hidden="true"></i><span>Explosionar</span>
+                        </button>
+                        <button type="button" class="setup-viewer__tool" data-viewer-action="rotate" aria-pressed="false" title="Giro automático">
+                            <i class="bi bi-arrow-repeat" aria-hidden="true"></i><span>Girar</span>
+                        </button>
+                        <button type="button" class="setup-viewer__tool" data-viewer-action="lights" aria-pressed="true" title="Iluminación RGB">
+                            <i class="bi bi-lightbulb" aria-hidden="true"></i><span>RGB</span>
+                        </button>
+                        <button type="button" class="setup-viewer__tool" data-viewer-action="reset" title="Reencuadrar cámara">
+                            <i class="bi bi-bullseye" aria-hidden="true"></i><span>Centrar</span>
+                        </button>
+                    </div>
+                    <span class="setup-viewer__hint"><i class="bi bi-mouse" aria-hidden="true"></i> ARRASTRA · ZOOM · CLIC</span>
+                </div>
+
+                <aside class="setup-viewer__panel">
+                    <div class="setup-viewer__selected" id="setup-viewer-selected">
+                        <span class="gaming-dialog__section-label">PIEZA SELECCIONADA <i class="bi bi-cursor" aria-hidden="true"></i></span>
+                        <div class="setup-viewer__empty">
+                            <i class="bi bi-hand-index" aria-hidden="true"></i>
+                            <p>Selecciona una pieza en la escena o en la lista para ver sus detalles.</p>
+                        </div>
+                    </div>
+                    <span class="gaming-dialog__section-label">PIEZAS EN ESCENA <i class="bi bi-list-ul" aria-hidden="true"></i></span>
+                    <div class="setup-viewer__parts" id="setup-viewer-parts" role="listbox" aria-label="Piezas de la escena"></div>
+                </aside>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ======================================================================
+   FICHA DE PIEZA
+   ====================================================================== *@
+<div class="modal fade gaming-dialog" id="setup-part-modal" tabindex="-1" aria-labelledby="setup-part-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <span class="gaming-dialog__kicker"><i class="bi bi-cpu" aria-hidden="true" id="setup-part-kicker-icon"></i><span id="setup-part-kicker">FICHA DE LA PIEZA / MI SETUP</span></span>
+                    <h2 class="modal-title" id="setup-part-title"></h2>
+                    <p class="gaming-dialog__subtitle" id="setup-part-subtitle"></p>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="gaming-dialog__layout">
+                    <div class="gaming-dialog__visual">
+                        <span class="gaming-dialog__visual-label"><i class="bi bi-geo" aria-hidden="true"></i> <span id="setup-part-location"></span></span>
+                        <span class="gaming-dialog__visual-orbit" aria-hidden="true"></span>
+                        <div class="gaming-dialog__placeholder setup-part__brand" id="setup-part-brand" aria-hidden="true"></div>
+                        <span class="gaming-dialog__visual-caption"><span>EL CAMINO</span><span id="setup-part-caption"></span></span>
+                    </div>
+
+                    <div class="gaming-dialog__information">
+                        <div class="gaming-dialog__chips">
+                            <span class="gaming-status-badge" id="setup-part-status"></span>
+                            <span class="gaming-dialog__type" id="setup-part-type"></span>
+                        </div>
+
+                        <span class="gaming-dialog__section-label">ESPECIFICACIONES <i class="bi bi-sliders" aria-hidden="true"></i></span>
+                        <dl class="gaming-dialog__list" id="setup-part-specs"></dl>
+
+                        <span class="gaming-dialog__section-label">POR QUÉ ESTÁ AQUÍ <i class="bi bi-chat-quote" aria-hidden="true"></i></span>
+                        <p class="gaming-dialog__note setup-part__story" id="setup-part-story"><i class="bi bi-signpost-split" aria-hidden="true"></i><span></span></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer gaming-dialog__footer">
+                <div class="gaming-dialog__actions">
+                    <button type="button" class="btn gaming-btn gaming-btn--primary" id="setup-part-3d">
+                        <i class="bi bi-badge-3d" aria-hidden="true"></i> Ver en 3D
+                    </button>
+                </div>
+                <button type="button" class="btn gaming-dialog__close-action" data-bs-dismiss="modal">
+                    <span class="gaming-dialog__close-icon"><i class="bi bi-check2" aria-hidden="true"></i></span>
+                    <span>Cerrar ficha</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+            }
+        }
+    </script>
+    <script type="module" src="~/js/setup.js" asp-append-version="true"></script>
+}
