@@ -932,6 +932,47 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         }));
     }
 
+    /** Separa las etiquetas que se pisan: baja cada una hasta encontrar un hueco libre. */
+    const TOOLBAR_SPACE = 60;
+    const projected = new THREE.Vector3();
+    function spreadLabels() {
+        if (!state.labels) return;
+        const { clientWidth: w, clientHeight: h } = container;
+        const placed = [];
+        current().parts
+            .filter((part) => part.labelObject?.visible)
+            .map((part) => {
+                const element = part.labelObject.element;
+                projected.setFromMatrixPosition(part.labelObject.matrixWorld).project(camera);
+                return { element, width: element.offsetWidth, height: element.offsetHeight, x: (projected.x + 1) * w / 2, y: (1 - projected.y) * h / 2 };
+            })
+            .sort((a, b) => a.y - b.y)
+            .forEach((label) => {
+                // "bottom" es el borde inferior de la etiqueta, que es donde está anclada.
+                let bottom = Math.max(label.y, TOOLBAR_SPACE + label.height);
+                for (const other of placed) {
+                    const sameColumn = Math.abs(label.x - other.x) < (label.width + other.width) / 2 + 4;
+                    if (sameColumn && bottom - label.height < other.bottom + 3 && bottom > other.bottom - other.height - 3) {
+                        bottom = other.bottom + 3 + label.height;
+                    }
+                }
+                label.element.style.marginTop = `${Math.round(bottom - label.y)}px`;
+                placed.push({ ...label, bottom });
+                placed.sort((a, b) => a.bottom - b.bottom);
+            });
+    }
+
+    /** En el cuarto el giro va y vuelve por el lado abierto, para no pasar por detrás de las paredes. */
+    function updateAutoRotate() {
+        if (!controls.autoRotate) return;
+        const speed = Math.abs(controls.autoRotateSpeed);
+        if (state.mode === "tower") { controls.autoRotateSpeed = speed; return; }
+        const angle = controls.getAzimuthalAngle();
+        // Velocidad positiva: el ángulo disminuye.
+        if (angle > 1.4) controls.autoRotateSpeed = speed;
+        if (angle < -0.1) controls.autoRotateSpeed = -speed;
+    }
+
     /* ---------- Aislar: atenúa todo menos la pieza seleccionada ---------- */
     function applyFade(part) {
         part.object.visible = part.fade > 0;
@@ -1144,17 +1185,20 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
 
         updateFade(dt);
         updateLabels();
-        controls.update();
+        updateAutoRotate();
+        controls.update(dt); // con dt, el giro va igual de rápido en cualquier equipo
         inspectLight.intensity += ((selected ? 1.4 : 0) - inspectLight.intensity) * Math.min(dt * 6, 1);
         inspectLight.position.copy(camera.position);
         inspectLight.target.position.copy(controls.target);
         composer.render();
         labelRenderer.render(scene, camera);
+        spreadLabels();
     }
 
     return {
         setMode,
         select: (id) => select(id),
+        selected: () => state.selected,
         setExploded(on) {
             state.exploded = on;
             const part = state.selected && findPart(state.selected);

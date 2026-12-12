@@ -164,6 +164,9 @@ function renderSelection(id, label) {
     });
 
     if (!id) {
+        // Sin pieza elegida no hay nada que aislar: el botón se apaga solo.
+        document.querySelector('[data-viewer-action="focus"]').setAttribute("aria-pressed", "false");
+        viewer?.setFocus(false);
         box.innerHTML = `
             <span class="gaming-dialog__section-label">PIEZA SELECCIONADA <i class="bi bi-cursor" aria-hidden="true"></i></span>
             <div class="setup-viewer__empty"><i class="bi bi-hand-index" aria-hidden="true"></i><p>Selecciona una pieza en la escena o en la lista para ver sus detalles.</p></div>`;
@@ -233,7 +236,11 @@ document.addEventListener("click", (event) => {
         if (name === "explode") viewer.setExploded(next);
         if (name === "rotate") viewer.setAutoRotate(next);
         if (name === "lights") viewer.setLights(next);
-        if (name === "focus") viewer.setFocus(next);
+        if (name === "focus") {
+            // Si aún no hay pieza elegida, empieza por la principal de la escena.
+            if (next && !viewer.selected()) viewer.select(pendingViewer.mode === "room" ? "monitor-main" : "gpu");
+            viewer.setFocus(next);
+        }
         if (name === "labels") viewer.setLabels(next);
         return;
     }
