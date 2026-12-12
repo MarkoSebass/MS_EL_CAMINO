@@ -119,7 +119,7 @@ public static class SetupDatosEjemplo
         new()
         {
             Id = "network", Nombre = "Red", Icono = "bi-router", Part3d = "router",
-            Items = [new("Router Wi-Fi 6", "En el estante", true), new("Cable Cat 6 a la torre", "Menor latencia que Wi-Fi", false)]
+            Items = [new("Router Wi-Fi 6", "En el estante", true), new("Cable Cat 6 a la PC", "Menor latencia que Wi-Fi", false)]
         },
         new()
         {

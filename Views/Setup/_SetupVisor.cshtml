@@ -1,0 +1,54 @@
+@model string
+@{
+    // "tower" (ventana de la PC) o "room" (cuarto, dentro de la página). setup.js maneja cada visor por separado.
+    var esTorre = Model == "tower";
+}
+
+<div class="setup-viewer__body" data-viewer="@Model">
+    <div class="setup-viewer__stage" data-viewer-el="stage">
+        <div class="setup-viewer__loading" data-viewer-el="loading">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            <span>Ensamblando la escena…</span>
+        </div>
+        <div class="setup-viewer__tooltip" data-viewer-el="tooltip" hidden></div>
+        <div class="setup-viewer__toolbar" role="toolbar" aria-label="Controles del visor">
+            @if (esTorre)
+            {
+                <button type="button" class="setup-viewer__tool" data-viewer-action="explode" aria-pressed="false" title="Vista explosionada">
+                    <i class="bi bi-arrows-angle-expand" aria-hidden="true"></i><span>Explosionar</span>
+                </button>
+            }
+            <button type="button" class="setup-viewer__tool" data-viewer-action="rotate" aria-pressed="false" title="Giro automático">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i><span>Girar</span>
+            </button>
+            <button type="button" class="setup-viewer__tool" data-viewer-action="lights" aria-pressed="true" title="Iluminación RGB">
+                <i class="bi bi-lightbulb" aria-hidden="true"></i><span>RGB</span>
+            </button>
+            <button type="button" class="setup-viewer__tool" data-viewer-action="focus" aria-pressed="false" title="Atenúa todo menos la pieza seleccionada">
+                <i class="bi bi-eye" aria-hidden="true"></i><span>Aislar</span>
+            </button>
+            <button type="button" class="setup-viewer__tool" data-viewer-action="labels" aria-pressed="false" title="Mostrar el nombre de cada pieza">
+                <i class="bi bi-tags" aria-hidden="true"></i><span>Etiquetas</span>
+            </button>
+            <button type="button" class="setup-viewer__tool" data-viewer-action="capture" title="Descargar una captura de la vista">
+                <i class="bi bi-camera" aria-hidden="true"></i><span>Captura</span>
+            </button>
+            <button type="button" class="setup-viewer__tool" data-viewer-action="reset" title="Reencuadrar cámara">
+                <i class="bi bi-bullseye" aria-hidden="true"></i><span>Centrar</span>
+            </button>
+        </div>
+        <span class="setup-viewer__hint"><i class="bi bi-mouse" aria-hidden="true"></i> @(esTorre ? "ARRASTRA · ZOOM · CLIC" : "ARRASTRA · CLIC ACTIVA EL ZOOM")</span>
+    </div>
+
+    <aside class="setup-viewer__panel">
+        <div class="setup-viewer__selected" data-viewer-el="selected">
+            <span class="gaming-dialog__section-label">PIEZA SELECCIONADA <i class="bi bi-cursor" aria-hidden="true"></i></span>
+            <div class="setup-viewer__empty">
+                <i class="bi bi-hand-index" aria-hidden="true"></i>
+                <p>Selecciona una pieza en la escena o en la lista para ver sus detalles.</p>
+            </div>
+        </div>
+        <span class="gaming-dialog__section-label">PIEZAS EN ESCENA <i class="bi bi-list-ul" aria-hidden="true"></i></span>
+        <div class="setup-viewer__parts" data-viewer-el="parts" role="listbox" aria-label="Piezas de la escena"></div>
+    </aside>
+</div>

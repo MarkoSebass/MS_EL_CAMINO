@@ -47,7 +47,7 @@ public sealed class SetupService : ISetupService
             BiTorre = new SetupBiSlotViewModel
             {
                 Id = "torre",
-                Titulo = "Rendimiento de la torre",
+                Titulo = "Rendimiento de mi PC",
                 Indicadores = ["FPS por juego", "Temperaturas CPU / GPU", "Uso de CPU / GPU", "Costo por rendimiento"],
                 Url = _bi.Torre
             },

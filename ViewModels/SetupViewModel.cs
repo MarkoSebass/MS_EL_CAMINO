@@ -89,7 +89,7 @@ public class SetupPiezaViewModel
     public string PrecioTexto => SetupFormato.Moneda(Precio);
     public string FechaTexto => SetupFormato.Fecha(FechaCompra);
     public string EstadoClase => EstaInstalada ? "completado" : "deseado";
-    public string Ubicacion => Area == SetupAreas.Torre ? "DENTRO DE LA TORRE" : "SOBRE EL ESCRITORIO";
+    public string Ubicacion => Area == SetupAreas.Torre ? "DENTRO DE MI PC" : "SOBRE EL ESCRITORIO";
 
     /// <summary>Dato que resume la pieza en su tarjeta: la primera especificación o, si no hay, el estado.</summary>
     public string DatoClave => Specs.Count > 0 ? Specs[0].Valor : Estado;

@@ -1,9 +1,11 @@
+@using Microsoft.AspNetCore.Mvc.ViewFeatures
+@inject IFileVersionProvider FileVersion
 @model SetupPageViewModel
 @{
     ViewData["Title"] = "Mi Setup PC";
 }
 
-<div class="gaming-hub setup-hub" id="setup-hub">
+<div class="gaming-hub setup-hub" id="setup-hub" data-viewer-src="@FileVersion.AddFileVersionToPath(Context.Request.PathBase, Url.Content("~/js/setup-viewer.js"))">
     @* ==================================================================
        HERO
        ================================================================== *@
@@ -13,13 +15,13 @@
         <div class="gaming-hero__copy">
             <span class="gaming-eyebrow"><i class="bi bi-pc-display" aria-hidden="true"></i> EL CAMINO / MI SETUP PC</span>
             <h1>Mi estación,<br />pieza a <span>pieza.</span></h1>
-            <p class="gaming-hero__description">La torre, los periféricos y el rincón de mi cuarto donde todo cobra vida.</p>
+            <p class="gaming-hero__description">Mi PC, los periféricos y el rincón de mi cuarto donde todo cobra vida.</p>
             <button type="button" class="gaming-primary-btn setup-hero__cta" data-open-viewer="tower">
-                <i class="bi bi-badge-3d" aria-hidden="true"></i> Abrir visor 3D
+                <i class="bi bi-badge-3d" aria-hidden="true"></i> Ver mi PC en 3D
             </button>
         </div>
 
-        <button type="button" class="gaming-hero__emblem setup-hero__emblem" data-open-viewer="tower" aria-label="Abrir la torre en el visor 3D">
+        <button type="button" class="gaming-hero__emblem setup-hero__emblem" data-open-viewer="tower" aria-label="Abrir mi PC en el visor 3D">
             <span class="gaming-hero__emblem-ring" aria-hidden="true"></span>
             <span class="setup-hero__cube" aria-hidden="true">
                 <span></span><span></span><span></span><span></span><span></span><span></span>
@@ -43,24 +45,21 @@
         </article></div>
         <div class="col"><article class="gaming-summary-card card gaming-summary-card--playing">
             <span class="gaming-summary-card__icon"><i class="bi bi-lightning-charge" aria-hidden="true"></i></span>
-            <span class="gaming-summary-card__label">CONSUMO DE LA TORRE</span>
+            <span class="gaming-summary-card__label">CONSUMO DE MI PC</span>
             <strong>@Model.Resumen.ConsumoW W</strong>
         </article></div>
     </section>
 
     @* ==================================================================
-       APARTADOS: torre, periféricos y cuarto (pestañas)
+       MI PC GAMER: componentes y periféricos (pestañas)
        ================================================================== *@
     <section class="gaming-section setup-areas" id="setup-areas">
         <div class="setup-tabs" role="tablist" aria-label="Apartados del setup">
             <button type="button" role="tab" class="setup-tab is-active" id="tab-tower" data-tab="tower" aria-controls="panel-tower" aria-selected="true">
-                <i class="bi bi-pc" aria-hidden="true"></i> La torre <span>@Model.Torre.Count</span>
+                <i class="bi bi-pc" aria-hidden="true"></i> Mi PC gamer <span>@Model.Torre.Count</span>
             </button>
             <button type="button" role="tab" class="setup-tab" id="tab-peripherals" data-tab="peripherals" aria-controls="panel-peripherals" aria-selected="false" tabindex="-1">
                 <i class="bi bi-keyboard" aria-hidden="true"></i> Periféricos <span>@Model.Perifericos.Count</span>
-            </button>
-            <button type="button" role="tab" class="setup-tab" id="tab-room" data-tab="room" aria-controls="panel-room" aria-selected="false" tabindex="-1">
-                <i class="bi bi-house-door" aria-hidden="true"></i> Mi cuarto <span>@Model.Zonas.Count</span>
             </button>
         </div>
 
@@ -81,19 +80,18 @@
                     <partial name="_SetupPiezaCard" model="pieza" />
                 }
             </div>
-            <partial name="_SetupBiSlot" model="Model.BiTorre" />
         </div>
 
         <div class="setup-panel" role="tabpanel" id="panel-peripherals" aria-labelledby="tab-peripherals" hidden>
             <div class="setup-panel__head">
                 <p>
-                    Pantallas, control, audio y captura: la interfaz entre la torre y yo.
+                    Pantallas, control, audio y captura: la interfaz entre mi PC y yo.
                     @if (Model.PerifericosDeEjemplo)
                     {
                         <span class="setup-demo-chip" title="Aún no tienes periféricos registrados en el catálogo"><i class="bi bi-brush" aria-hidden="true"></i> EJEMPLO</span>
                     }
                 </p>
-                <button type="button" class="gaming-roulette-btn" data-open-viewer="room"><i class="bi bi-badge-3d" aria-hidden="true"></i> Ver en 3D</button>
+                <button type="button" class="gaming-roulette-btn" data-open-viewer="room"><i class="bi bi-badge-3d" aria-hidden="true"></i> Ver en mi cuarto 3D</button>
             </div>
             <div class="setup-part-grid">
                 @foreach (var pieza in Model.Perifericos)
@@ -101,20 +99,43 @@
                     <partial name="_SetupPiezaCard" model="pieza" />
                 }
             </div>
-            <partial name="_SetupBiSlot" model="Model.BiPerifericos" />
         </div>
+    </section>
 
-        <div class="setup-panel" role="tabpanel" id="panel-room" aria-labelledby="tab-room" hidden>
-            <div class="setup-panel__head">
-                <p>Escritorio, silla, luz, energía y red: lo que hace que el setup funcione cada día.</p>
-                <button type="button" class="gaming-roulette-btn" data-open-viewer="room"><i class="bi bi-badge-3d" aria-hidden="true"></i> Recorrer en 3D</button>
+    @* ==================================================================
+       MI CUARTO: visor 3D dentro de la página y zonas
+       ================================================================== *@
+    <section class="gaming-section setup-room" id="setup-room" aria-labelledby="setup-room-title">
+        <div class="gaming-section-heading gaming-section-heading--large">
+            <div>
+                <span class="gaming-eyebrow"><i class="bi bi-house-door" aria-hidden="true"></i> MI CUARTO / 3D</span>
+                <h2 id="setup-room-title">Mi cuarto en 3D</h2>
+                <p>La estación tal como está en el cuarto. Toca cada elemento para ver qué es.</p>
             </div>
-            <div class="setup-zones">
-                @foreach (var zona in Model.Zonas)
-                {
-                    <partial name="_SetupZonaCard" model="zona" />
-                }
+        </div>
+        <partial name="_SetupVisor" model="@("room")" />
+        <div class="setup-zones">
+            @foreach (var zona in Model.Zonas)
+            {
+                <partial name="_SetupZonaCard" model="zona" />
+            }
+        </div>
+    </section>
+
+    @* ==================================================================
+       BI: todos los reportes juntos, al final
+       ================================================================== *@
+    <section class="gaming-section" id="setup-bi" aria-labelledby="setup-bi-title">
+        <div class="gaming-section-heading gaming-section-heading--large">
+            <div>
+                <span class="gaming-eyebrow"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> BI / MI SETUP</span>
+                <h2 id="setup-bi-title">El setup en números</h2>
+                <p>Rendimiento, uso de los periféricos y energía del cuarto.</p>
             </div>
+        </div>
+        <div class="setup-bi-grid">
+            <partial name="_SetupBiSlot" model="Model.BiTorre" />
+            <partial name="_SetupBiSlot" model="Model.BiPerifericos" />
             <partial name="_SetupBiSlot" model="Model.BiCuarto" />
         </div>
     </section>
@@ -132,60 +153,14 @@
             <div class="modal-header">
                 <div>
                     <span class="gaming-dialog__kicker"><i class="bi bi-badge-3d" aria-hidden="true"></i><span>VISOR 3D / EL CAMINO</span></span>
-                    <h2 class="modal-title" id="setup-viewer-title">Mi torre en 3D</h2>
+                    <h2 class="modal-title" id="setup-viewer-title">Mi PC gamer en 3D</h2>
                     <p class="gaming-dialog__subtitle" id="setup-viewer-subtitle">Arrastra para girar, rueda para acercar, clic en una pieza para inspeccionarla.</p>
-                </div>
-                <div class="setup-viewer__modes" role="tablist" aria-label="Escena del visor">
-                    <button type="button" role="tab" class="setup-viewer__mode is-active" data-viewer-mode="tower" aria-selected="true"><i class="bi bi-pc" aria-hidden="true"></i> Torre</button>
-                    <button type="button" role="tab" class="setup-viewer__mode" data-viewer-mode="room" aria-selected="false"><i class="bi bi-house-door" aria-hidden="true"></i> Cuarto</button>
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
-            <div class="modal-body setup-viewer__body">
-                <div class="setup-viewer__stage" id="setup-viewer-stage">
-                    <div class="setup-viewer__loading" id="setup-viewer-loading">
-                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                        <span>Ensamblando la escena…</span>
-                    </div>
-                    <div class="setup-viewer__tooltip" id="setup-viewer-tooltip" hidden></div>
-                    <div class="setup-viewer__toolbar" role="toolbar" aria-label="Controles del visor">
-                        <button type="button" class="setup-viewer__tool" data-viewer-action="explode" aria-pressed="false" title="Vista explosionada">
-                            <i class="bi bi-arrows-angle-expand" aria-hidden="true"></i><span>Explosionar</span>
-                        </button>
-                        <button type="button" class="setup-viewer__tool" data-viewer-action="rotate" aria-pressed="false" title="Giro automático">
-                            <i class="bi bi-arrow-repeat" aria-hidden="true"></i><span>Girar</span>
-                        </button>
-                        <button type="button" class="setup-viewer__tool" data-viewer-action="lights" aria-pressed="true" title="Iluminación RGB">
-                            <i class="bi bi-lightbulb" aria-hidden="true"></i><span>RGB</span>
-                        </button>
-                        <button type="button" class="setup-viewer__tool" data-viewer-action="focus" aria-pressed="false" title="Atenúa todo menos la pieza seleccionada">
-                            <i class="bi bi-eye" aria-hidden="true"></i><span>Aislar</span>
-                        </button>
-                        <button type="button" class="setup-viewer__tool" data-viewer-action="labels" aria-pressed="false" title="Mostrar el nombre de cada pieza">
-                            <i class="bi bi-tags" aria-hidden="true"></i><span>Etiquetas</span>
-                        </button>
-                        <button type="button" class="setup-viewer__tool" data-viewer-action="capture" title="Descargar una captura de la vista">
-                            <i class="bi bi-camera" aria-hidden="true"></i><span>Captura</span>
-                        </button>
-                        <button type="button" class="setup-viewer__tool" data-viewer-action="reset" title="Reencuadrar cámara">
-                            <i class="bi bi-bullseye" aria-hidden="true"></i><span>Centrar</span>
-                        </button>
-                    </div>
-                    <span class="setup-viewer__hint"><i class="bi bi-mouse" aria-hidden="true"></i> ARRASTRA · ZOOM · CLIC</span>
-                </div>
-
-                <aside class="setup-viewer__panel">
-                    <div class="setup-viewer__selected" id="setup-viewer-selected">
-                        <span class="gaming-dialog__section-label">PIEZA SELECCIONADA <i class="bi bi-cursor" aria-hidden="true"></i></span>
-                        <div class="setup-viewer__empty">
-                            <i class="bi bi-hand-index" aria-hidden="true"></i>
-                            <p>Selecciona una pieza en la escena o en la lista para ver sus detalles.</p>
-                        </div>
-                    </div>
-                    <span class="gaming-dialog__section-label">PIEZAS EN ESCENA <i class="bi bi-list-ul" aria-hidden="true"></i></span>
-                    <div class="setup-viewer__parts" id="setup-viewer-parts" role="listbox" aria-label="Piezas de la escena"></div>
-                </aside>
+            <div class="modal-body">
+                <partial name="_SetupVisor" model="@("tower")" />
             </div>
         </div>
     </div>

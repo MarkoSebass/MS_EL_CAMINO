@@ -36,7 +36,7 @@ function openPart(id) {
     currentPart = part;
 
     document.getElementById("setup-part-kicker-icon").className = `bi ${part.icono}`;
-    document.getElementById("setup-part-kicker").textContent = `${part.slot.toUpperCase()} / ${part.area === "TORRE" ? "LA TORRE" : "PERIFÉRICOS"}`;
+    document.getElementById("setup-part-kicker").textContent = `${part.slot.toUpperCase()} / ${part.area === "TORRE" ? "MI PC GAMER" : "PERIFÉRICOS"}`;
     document.getElementById("setup-part-title").textContent = part.modelo;
     document.getElementById("setup-part-subtitle").textContent = [part.marca, `en el setup desde ${part.fechaTexto}`].filter(Boolean).join(" · ");
     document.getElementById("setup-part-location").textContent = part.ubicacion;
@@ -68,73 +68,11 @@ function openPart(id) {
     partModal.show();
 }
 
-/* ---------- Visor 3D (se carga sólo al abrirlo) ---------- */
-const viewerModalEl = document.getElementById("setup-viewer-modal");
-const viewerModal = bootstrap.Modal.getOrCreateInstance(viewerModalEl);
-let viewer = null;
-let viewerLoading = null;
-let pendingViewer = { mode: "tower", focus: null };
+/* ---------- Visores 3D ---------- */
 // Si dos piezas comparten modelo 3D (por ejemplo, dos SSD), manda la que se abrió.
 const openedParts = new Map();
-
-const VIEWER_COPY = {
-    tower: { title: "Mi torre en 3D", subtitle: "Arrastra para girar, rueda para acercar, clic en una pieza para inspeccionarla." },
-    room: { title: "Mi cuarto en 3D", subtitle: "Recorre la estación tal como está en el cuarto. Clic en cada elemento para ver qué es." }
-};
-
-function openViewer(mode = "tower", focus = null) {
-    pendingViewer = { mode, focus };
-    if (viewerModalEl.classList.contains("show")) {
-        applyViewerState();
-    } else {
-        viewerModal.show();
-    }
-}
-
-function setModeButtons(mode) {
-    document.querySelectorAll("[data-viewer-mode]").forEach((btn) => {
-        const active = btn.dataset.viewerMode === mode;
-        btn.classList.toggle("is-active", active);
-        btn.setAttribute("aria-selected", String(active));
-    });
-    document.getElementById("setup-viewer-title").textContent = VIEWER_COPY[mode].title;
-    document.getElementById("setup-viewer-subtitle").textContent = VIEWER_COPY[mode].subtitle;
-    const explode = document.querySelector('[data-viewer-action="explode"]');
-    explode.hidden = mode !== "tower";
-}
-
-async function ensureViewer() {
-    if (viewer) return viewer;
-    viewerLoading ??= import("./setup-viewer.js").then((module) => {
-        viewer = module.createSetupViewer(document.getElementById("setup-viewer-stage"), {
-            onSelect: renderSelection,
-            onPartsChange: renderSceneParts,
-            onHover: renderTooltip,
-            labelText: (id, label) => describe3dItem(id)?.title ?? label
-        });
-        return viewer;
-    });
-    return viewerLoading;
-}
-
-async function applyViewerState() {
-    const { mode, focus } = pendingViewer;
-    setModeButtons(mode);
-    try {
-        const instance = await ensureViewer();
-        instance.setMode(mode);
-        instance.resume();
-        if (focus) instance.select(focus);
-        else instance.reset();
-        document.getElementById("setup-viewer-loading").hidden = true;
-    } catch (error) {
-        console.error(error);
-        const loading = document.getElementById("setup-viewer-loading");
-        loading.hidden = false;
-        loading.classList.add("is-error");
-        loading.innerHTML = '<i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>No se pudo cargar el visor 3D. Revisa tu conexión y vuelve a intentarlo.</span>';
-    }
-}
+const VIEWER_SRC = document.getElementById("setup-hub").dataset.viewerSrc;
+const DEFAULT_PART = { tower: "gpu", room: "monitor-main" };
 
 function describe3dItem(id) {
     const part = findPart(openedParts.get(id) ?? id);
@@ -144,60 +82,170 @@ function describe3dItem(id) {
     return null;
 }
 
-function renderSceneParts(parts, selectedId) {
-    document.getElementById("setup-viewer-parts").innerHTML = parts.map((p) => {
-        const info = describe3dItem(p.id);
-        return `
-        <button type="button" role="option" class="setup-viewer__part ${p.id === selectedId ? "is-active" : ""}" data-viewer-part="${p.id}" aria-selected="${p.id === selectedId}">
-            <i class="bi ${info?.icon ?? "bi-box"}" aria-hidden="true"></i>
-            <span>${escapeHtml(p.label)}${info && info.title !== p.label ? `<small>${escapeHtml(info.title)}</small>` : ""}</span>
-        </button>`;
-    }).join("");
-}
+/** Une una escena 3D con su barra de botones, su lista y su panel (vista _SetupVisor). */
+function createStage(mode) {
+    const root = document.querySelector(`[data-viewer="${mode}"]`);
+    const el = (name) => root.querySelector(`[data-viewer-el="${name}"]`);
+    const button = (action) => root.querySelector(`[data-viewer-action="${action}"]`);
+    let viewer = null;
+    let loading = null;
 
-function renderSelection(id, label) {
-    const box = document.getElementById("setup-viewer-selected");
-    document.querySelectorAll("[data-viewer-part]").forEach((btn) => {
-        const active = btn.dataset.viewerPart === id;
-        btn.classList.toggle("is-active", active);
-        btn.setAttribute("aria-selected", String(active));
-    });
-
-    if (!id) {
-        // Sin pieza elegida no hay nada que aislar: el botón se apaga solo.
-        document.querySelector('[data-viewer-action="focus"]').setAttribute("aria-pressed", "false");
-        viewer?.setFocus(false);
-        box.innerHTML = `
-            <span class="gaming-dialog__section-label">PIEZA SELECCIONADA <i class="bi bi-cursor" aria-hidden="true"></i></span>
-            <div class="setup-viewer__empty"><i class="bi bi-hand-index" aria-hidden="true"></i><p>Selecciona una pieza en la escena o en la lista para ver sus detalles.</p></div>`;
-        return;
+    function load() {
+        loading ??= import(VIEWER_SRC).then((module) => {
+            viewer = module.createSetupViewer(el("stage"), {
+                inline: mode === "room",
+                onSelect: renderSelection,
+                onPartsChange: renderParts,
+                onHover: renderTooltip,
+                labelText: (id, label) => describe3dItem(id)?.title ?? label
+            });
+            viewer.setMode(mode);
+            el("loading").hidden = true;
+            return viewer;
+        }).catch((error) => {
+            console.error(error);
+            const box = el("loading");
+            box.classList.add("is-error");
+            box.innerHTML = '<i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>No se pudo cargar el visor 3D. Revisa tu conexión y recarga la página.</span>';
+            return null;
+        });
+        return loading;
     }
 
-    const info = describe3dItem(id);
-    const specs = info?.specs ? info.specs.slice(0, 4) : [];
-    const zoneItems = info?.zone ? info.zone.items : [];
-    box.innerHTML = `
-        <span class="gaming-dialog__section-label">PIEZA SELECCIONADA <i class="bi bi-cursor" aria-hidden="true"></i></span>
-        <div class="setup-viewer__card">
-            <span class="setup-viewer__card-kicker"><i class="bi ${info?.icon ?? "bi-box"}" aria-hidden="true"></i> ${escapeHtml((info?.kicker ?? "Elemento").toUpperCase())}</span>
-            <h3>${escapeHtml(info?.title ?? label)}</h3>
-            ${specs.length ? `<dl>${specs.map((spec) => `<div><dt>${escapeHtml(spec.etiqueta)}</dt><dd>${escapeHtml(spec.valor)}</dd></div>`).join("")}</dl>` : ""}
-            ${zoneItems.length ? `<ul>${zoneItems.map((i) => `<li><i class="bi ${i.listo ? "bi-check2" : "bi-hourglass-split"}" aria-hidden="true"></i>${escapeHtml(i.nombre)}</li>`).join("")}</ul>` : ""}
-            ${!info ? `<p>${escapeHtml(label)} forma parte de la escena del cuarto.</p>` : ""}
-            ${info?.part ? `<button type="button" class="btn gaming-btn gaming-btn--secondary w-100" data-open-part="${info.part.id}"><i class="bi bi-journal-text" aria-hidden="true"></i> Ver ficha completa</button>` : ""}
-        </div>`;
+    function renderParts(parts, selectedId) {
+        el("parts").innerHTML = parts.map((p) => {
+            const info = describe3dItem(p.id);
+            return `
+            <button type="button" role="option" class="setup-viewer__part ${p.id === selectedId ? "is-active" : ""}" data-viewer-part="${p.id}" aria-selected="${p.id === selectedId}">
+                <i class="bi ${info?.icon ?? "bi-box"}" aria-hidden="true"></i>
+                <span>${escapeHtml(p.label)}${info && info.title !== p.label ? `<small>${escapeHtml(info.title)}</small>` : ""}</span>
+            </button>`;
+        }).join("");
+    }
+
+    function renderSelection(id, label) {
+        root.querySelectorAll("[data-viewer-part]").forEach((btn) => {
+            const active = btn.dataset.viewerPart === id;
+            btn.classList.toggle("is-active", active);
+            btn.setAttribute("aria-selected", String(active));
+        });
+
+        const heading = '<span class="gaming-dialog__section-label">PIEZA SELECCIONADA <i class="bi bi-cursor" aria-hidden="true"></i></span>';
+        if (!id) {
+            // Sin pieza elegida no hay nada que aislar: el botón se apaga solo.
+            button("focus").setAttribute("aria-pressed", "false");
+            viewer?.setFocus(false);
+            el("selected").innerHTML = `${heading}
+                <div class="setup-viewer__empty"><i class="bi bi-hand-index" aria-hidden="true"></i><p>Selecciona una pieza en la escena o en la lista para ver sus detalles.</p></div>`;
+            return;
+        }
+
+        const info = describe3dItem(id);
+        const specs = info?.specs ? info.specs.slice(0, 4) : [];
+        const zoneItems = info?.zone ? info.zone.items : [];
+        el("selected").innerHTML = `${heading}
+            <div class="setup-viewer__card">
+                <span class="setup-viewer__card-kicker"><i class="bi ${info?.icon ?? "bi-box"}" aria-hidden="true"></i> ${escapeHtml((info?.kicker ?? "Elemento").toUpperCase())}</span>
+                <h3>${escapeHtml(info?.title ?? label)}</h3>
+                ${specs.length ? `<dl>${specs.map((spec) => `<div><dt>${escapeHtml(spec.etiqueta)}</dt><dd>${escapeHtml(spec.valor)}</dd></div>`).join("")}</dl>` : ""}
+                ${zoneItems.length ? `<ul>${zoneItems.map((i) => `<li><i class="bi ${i.listo ? "bi-check2" : "bi-hourglass-split"}" aria-hidden="true"></i>${escapeHtml(i.nombre)}</li>`).join("")}</ul>` : ""}
+                ${!info ? `<p>${escapeHtml(label)} forma parte de la escena del cuarto.</p>` : ""}
+                ${info?.part ? `<button type="button" class="btn gaming-btn gaming-btn--secondary w-100" data-open-part="${info.part.id}"><i class="bi bi-journal-text" aria-hidden="true"></i> Ver ficha completa</button>` : ""}
+            </div>`;
+    }
+
+    function renderTooltip(hit) {
+        const tooltip = el("tooltip");
+        tooltip.hidden = !hit;
+        if (!hit) return;
+        tooltip.textContent = describe3dItem(hit.id)?.title ?? hit.label;
+        tooltip.style.transform = `translate(${hit.x + 14}px, ${hit.y + 14}px)`;
+    }
+
+    function runAction(control) {
+        if (!viewer) return;
+        const name = control.dataset.viewerAction;
+        if (name === "reset") { viewer.reset(); return; }
+        if (name === "capture") {
+            const link = document.createElement("a");
+            link.href = viewer.capture();
+            link.download = `mi-setup-${mode === "room" ? "cuarto" : "pc"}.png`;
+            link.click();
+            return;
+        }
+        const next = control.getAttribute("aria-pressed") !== "true";
+        control.setAttribute("aria-pressed", String(next));
+        if (name === "explode") viewer.setExploded(next);
+        if (name === "rotate") viewer.setAutoRotate(next);
+        if (name === "lights") viewer.setLights(next);
+        if (name === "labels") viewer.setLabels(next);
+        if (name === "focus") {
+            // Si aún no hay pieza elegida, empieza por la principal de la escena.
+            if (next && !viewer.selected()) viewer.select(DEFAULT_PART[mode]);
+            viewer.setFocus(next);
+        }
+    }
+
+    root.addEventListener("click", (event) => {
+        const scenePart = event.target.closest("[data-viewer-part]");
+        if (scenePart) { viewer?.select(scenePart.dataset.viewerPart); return; }
+        const action = event.target.closest("[data-viewer-action]");
+        if (action) runAction(action);
+    });
+
+    return {
+        root,
+        load,
+        async show(focus) {
+            const instance = await load();
+            if (focus) instance?.select(focus);
+            else instance?.reset();
+        },
+        resume: async () => (await load())?.resume(),
+        pause: () => viewer?.pause()
+    };
 }
 
-const tooltip = document.getElementById("setup-viewer-tooltip");
-function renderTooltip(hit) {
-    if (!hit) { tooltip.hidden = true; return; }
-    tooltip.hidden = false;
-    tooltip.textContent = describe3dItem(hit.id)?.title ?? hit.label;
-    tooltip.style.transform = `translate(${hit.x + 14}px, ${hit.y + 14}px)`;
-}
+const towerStage = createStage("tower");
+const roomStage = createStage("room");
 
-viewerModalEl.addEventListener("shown.bs.modal", applyViewerState);
-viewerModalEl.addEventListener("hidden.bs.modal", () => viewer?.pause());
+/* ---------- Mi PC: en una ventana ---------- */
+const viewerModalEl = document.getElementById("setup-viewer-modal");
+const viewerModal = bootstrap.Modal.getOrCreateInstance(viewerModalEl);
+let towerFocus = null;
+
+viewerModalEl.addEventListener("shown.bs.modal", async () => {
+    await towerStage.resume();
+    // Si se cerró mientras cargaba, no queda dibujando en segundo plano.
+    if (!viewerModalEl.classList.contains("show")) { towerStage.pause(); return; }
+    towerStage.show(towerFocus);
+});
+viewerModalEl.addEventListener("hidden.bs.modal", () => towerStage.pause());
+
+/* ---------- Mi cuarto: dentro de la página ---------- */
+let roomNearby = false;
+
+/** El cuarto solo se dibuja mientras está a la vista y no hay una ventana encima. */
+async function syncRoom() {
+    const shouldRun = () => roomNearby && !document.querySelector(".modal.show");
+    if (shouldRun()) await roomStage.resume();
+    if (!shouldRun()) roomStage.pause();
+}
+new IntersectionObserver(([entry]) => { roomNearby = entry.isIntersecting; syncRoom(); }, { rootMargin: "200px 0px" }).observe(roomStage.root);
+document.addEventListener("shown.bs.modal", syncRoom);
+document.addEventListener("hidden.bs.modal", syncRoom);
+
+/** Abre "Mi PC" en su ventana o baja hasta el cuarto, y enfoca la pieza pedida. */
+function openViewer(mode, focus = null) {
+    if (mode === "room") {
+        const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        roomStage.root.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "center" });
+        roomStage.show(focus);
+        return;
+    }
+    towerFocus = focus;
+    viewerModal.show();
+}
 
 /* ---------- Eventos ---------- */
 document.addEventListener("click", (event) => {
@@ -206,7 +254,6 @@ document.addEventListener("click", (event) => {
 
     const part3d = event.target.closest("[data-part-3d]");
     if (part3d) {
-        event.stopPropagation();
         const part = findPart(part3d.getAttribute("data-part-3d"));
         if (!part) return;
         openedParts.set(part.part3d, part.id);
@@ -220,35 +267,15 @@ document.addEventListener("click", (event) => {
     const card = event.target.closest("[data-part-id]");
     if (card) { openPart(card.dataset.partId); return; }
 
-    const mode = event.target.closest("[data-viewer-mode]");
-    if (mode) { pendingViewer = { mode: mode.dataset.viewerMode, focus: null }; applyViewerState(); return; }
-
-    const scenePart = event.target.closest("[data-viewer-part]");
-    if (scenePart) { viewer?.select(scenePart.dataset.viewerPart); return; }
-
-    const action = event.target.closest("[data-viewer-action]");
-    if (action && viewer) {
-        const name = action.dataset.viewerAction;
-        if (name === "reset") { viewer.reset(); return; }
-        if (name === "capture") { downloadCapture(); return; }
-        const next = action.getAttribute("aria-pressed") !== "true";
-        action.setAttribute("aria-pressed", String(next));
-        if (name === "explode") viewer.setExploded(next);
-        if (name === "rotate") viewer.setAutoRotate(next);
-        if (name === "lights") viewer.setLights(next);
-        if (name === "focus") {
-            // Si aún no hay pieza elegida, empieza por la principal de la escena.
-            if (next && !viewer.selected()) viewer.select(pendingViewer.mode === "room" ? "monitor-main" : "gpu");
-            viewer.setFocus(next);
-        }
-        if (name === "labels") viewer.setLabels(next);
-        return;
-    }
-
     const openPartBtn = event.target.closest("[data-open-part]");
     if (openPartBtn) {
-        viewerModal.hide();
-        viewerModalEl.addEventListener("hidden.bs.modal", () => openPart(openPartBtn.dataset.openPart), { once: true });
+        const id = openPartBtn.dataset.openPart;
+        if (viewerModalEl.classList.contains("show")) {
+            viewerModalEl.addEventListener("hidden.bs.modal", () => openPart(id), { once: true });
+            viewerModal.hide();
+        } else {
+            openPart(id);
+        }
         return;
     }
 
@@ -282,13 +309,3 @@ document.getElementById("setup-part-3d").addEventListener("click", () => {
     partModal.hide();
     partModalEl.addEventListener("hidden.bs.modal", () => openViewer(mode, focus), { once: true });
 });
-
-/* ---------- Inicio ---------- */
-
-/* ---------- Captura del visor ---------- */
-function downloadCapture() {
-    const link = document.createElement("a");
-    link.href = viewer.capture();
-    link.download = `mi-setup-${pendingViewer.mode === "room" ? "cuarto" : "torre"}.png`;
-    link.click();
-}

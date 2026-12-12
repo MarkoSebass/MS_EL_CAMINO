@@ -210,7 +210,7 @@ const textures = {
 /* ==========================================================================
    VISOR
    ========================================================================== */
-export function createSetupViewer(container, { onSelect, onPartsChange, onHover, labelText } = {}) {
+export function createSetupViewer(container, { onSelect, onPartsChange, onHover, labelText, inline = false } = {}) {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -234,6 +234,14 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.autoRotateSpeed = 2;
+    if (inline) {
+        // Dentro de la página la rueda y el dedo deben seguir desplazándola:
+        // el zoom se activa al hacer clic en la escena y se suelta al salir de ella.
+        controls.enableZoom = false;
+        renderer.domElement.style.touchAction = "pan-y";
+        renderer.domElement.addEventListener("pointerdown", () => { controls.enableZoom = true; });
+        container.addEventListener("pointerleave", () => { controls.enableZoom = false; });
+    }
 
     /* ---------- Post-proceso: brillo (bloom) en LED, RGB y pantallas ---------- */
     // Render target con MSAA para no perder el antialiasing al pasar por el composer.
@@ -620,7 +628,7 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         tower.position.set(-0.22, 0.758, -1.22);
         const towerWrap = new THREE.Group();
         towerWrap.add(tower);
-        register("case", "Torre", towerWrap);
+        register("case", "Mi PC gamer", towerWrap);
 
         // Parlantes
         const speakers = new THREE.Group();
