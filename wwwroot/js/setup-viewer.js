@@ -17,6 +17,22 @@ import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer
 const AMBER = 0xf2b134;
 const IVORY = 0xedeae3;
 
+/** Desde dónde se mira cada pieza al seleccionarla (dirección desde la pieza hacia la cámara). */
+const VIEWS = {
+    tower: {
+        default: [-1, 0.35, 0.8],
+        mobo: [-1, 0.15, 0.3], cpu: [-1, 0.25, 0.4], cooler: [-1, 0.3, 0.75], ram: [-1, 0.25, 0.65],
+        ssd: [-1, 0.35, 0.35], gpu: [-1, 0.12, 0.6], psu: [-1, 0.35, 0.6], case: [-1, 0.35, 0.95]
+    },
+    room: {
+        default: [0.3, 0.3, 1],
+        led: [0.2, 0.15, 1], desk: [0.5, 0.5, 1], mousepad: [0, 1, 0.8], keyboard: [0.15, 0.9, 0.8], mouse: [0.6, 0.6, 0.8],
+        "monitor-main": [0.25, 0.12, 1], "monitor-side": [-0.3, 0.12, 1], webcam: [0.2, 0.12, 1], case: [-0.9, 0.3, 0.9],
+        speakers: [1, 0.3, 0.7], headset: [0.8, 0.3, 0.8], mic: [0.6, 0.2, 1], chair: [1, 0.4, 0],
+        ups: [0.5, 0.45, 1], shelf: [0.25, 0.1, 1], router: [0.2, 0.35, 1], plant: [-0.3, 0.25, 1], bed: [-0.7, 0.7, 0.9]
+    }
+};
+
 /* ---------- Materiales y primitivas ---------- */
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({
     color,
@@ -217,7 +233,7 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.autoRotateSpeed = 0.8;
+    controls.autoRotateSpeed = 2;
 
     /* ---------- Post-proceso: brillo (bloom) en LED, RGB y pantallas ---------- */
     // Render target con MSAA para no perder el antialiasing al pasar por el composer.
@@ -244,7 +260,10 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         labels: false,
         running: false,
         frame: 0,
-        tween: null
+        tween: null,
+        selectedAt: 0,
+        occluders: new Set(),
+        refit: null
     };
 
     const rgbMaterials = [];
@@ -472,7 +491,7 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         return {
             group, parts, lights: [glow],
             camera: { position: new THREE.Vector3(-7.4, 5.4, 7.2), target: new THREE.Vector3(0, 2.3, 0) },
-            limits: { min: 3, max: 18 }
+            limits: { min: 0.8, max: 24 }
         };
     }
 
@@ -733,7 +752,7 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         return {
             group, parts, lights: [...ledLights, towerGlow],
             camera: { position: new THREE.Vector3(1.9, 1.95, 2.35), target: new THREE.Vector3(-0.55, 0.85, -0.85) },
-            limits: { min: 0.6, max: 6.5, maxPolar: 1.48 }
+            limits: { min: 0.12, max: 6.5, maxPolar: 1.48 }
         };
     }
 
@@ -741,6 +760,10 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
     const outline = new THREE.Box3Helper(new THREE.Box3(), AMBER);
     outline.visible = false;
     scene.add(outline);
+
+    // Luz suave que acompaña a la cámara mientras se inspecciona una pieza.
+    const inspectLight = new THREE.DirectionalLight(0xffffff, 0);
+    scene.add(inspectLight, inspectLight.target);
 
     const current = () => scenes[state.mode];
     const findPart = (id) => current()?.parts.find((p) => p.id === id) ?? null;
@@ -751,6 +774,114 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
             (Array.isArray(child.material) ? child.material : [child.material]).forEach(fn);
         });
     }
+
+    /* ---------- Encuadre ---------- */
+    /** Caja de la pieza en el estado final de la vista (armada o explosionada), aunque la animación siga en curso. */
+    function partBounds(part, t = state.mode === "tower" && state.exploded ? 1 : 0) {
+        const { base, explode } = part.object.userData;
+        if (!part.bounds) {
+            part.object.updateWorldMatrix(true, true);
+            part.bounds = new THREE.Box3();
+            part.object.traverse((child) => {
+                if (child.isMesh && !child.userData.isGlow) part.bounds.expandByObject(child, true);
+            });
+            if (base) part.bounds.translate(base.clone().sub(part.object.position));
+        }
+        const bounds = part.bounds.clone();
+        return explode ? bounds.translate(explode.clone().multiplyScalar(t)) : bounds;
+    }
+
+    /** Posición de cámara desde la que la caja completa entra en pantalla, centrada. */
+    function frameBox(bounds, direction, fill) {
+        const target = bounds.getCenter(new THREE.Vector3());
+        const toCamera = new THREE.Vector3(...direction).normalize();
+        const right = new THREE.Vector3(0, 1, 0).cross(toCamera).normalize();
+        const up = toCamera.clone().cross(right);
+        const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * fill;
+        const tanX = tanY * camera.aspect;
+        let distance = 0;
+        for (let i = 0; i < 8; i++) {
+            const corner = new THREE.Vector3(
+                i & 1 ? bounds.max.x : bounds.min.x,
+                i & 2 ? bounds.max.y : bounds.min.y,
+                i & 4 ? bounds.max.z : bounds.min.z
+            ).sub(target);
+            distance = Math.max(distance, corner.dot(toCamera) + Math.max(Math.abs(corner.dot(right)) / tanX, Math.abs(corner.dot(up)) / tanY));
+        }
+        const { min, max } = current().limits;
+        return { target, position: target.clone().addScaledVector(toCamera, THREE.MathUtils.clamp(distance, min, max)) };
+    }
+
+    function framePart(part) {
+        const views = VIEWS[state.mode];
+        return frameBox(partBounds(part), views[part.id] ?? views.default, 0.66);
+    }
+
+    /** Vista general: la torre completa (armada o explosionada) o el cuarto. */
+    function frameHome() {
+        const s = current();
+        if (state.mode === "tower") {
+            const all = s.parts.reduce((bounds, part) => bounds.union(partBounds(part)), new THREE.Box3());
+            return frameBox(all, s.camera.position.clone().sub(s.camera.target).toArray(), 0.78);
+        }
+        // En pantallas angostas la cámara se aleja para que el cuarto siga entrando.
+        const offset = s.camera.position.clone().sub(s.camera.target).multiplyScalar(Math.max(1, 1.3 / camera.aspect));
+        return { target: s.camera.target.clone(), position: s.camera.target.clone().add(offset.clampLength(s.limits.min, s.limits.max)) };
+    }
+
+    /** Lleva la cámara al encuadre y lo recuerda para repetirlo si cambia el tamaño del visor. */
+    function applyFrame(getFrame, animate = true) {
+        const { position, target } = getFrame();
+        state.refit = getFrame;
+        if (animate) {
+            tweenCamera(position, target);
+        } else {
+            state.tween = null;
+            camera.position.copy(position);
+            controls.target.copy(target);
+        }
+        updateOccluders(position);
+    }
+
+    function partOf(object) {
+        let node = object;
+        while (node && !node.userData.partId) node = node.parent;
+        return node?.userData.partId ?? null;
+    }
+
+    /** Piezas que tapan a la seleccionada vistas desde "eye": se ocultan para dejarla a la vista. */
+    const occlusionRay = new THREE.Raycaster();
+    function updateOccluders(eye) {
+        state.occluders.clear();
+        const part = state.selected && findPart(state.selected);
+        if (!part) return;
+        const goal = state.mode === "tower" && state.exploded ? 1 : 0;
+        // Durante la animación las piezas aún no están en su sitio; se vuelve a calcular al terminar.
+        if (state.mode === "tower" && Math.abs(state.explodeT - goal) > 0.02) return;
+
+        const bounds = partBounds(part);
+        const center = bounds.getCenter(new THREE.Vector3());
+        const half = bounds.getSize(new THREE.Vector3()).multiplyScalar(0.42);
+        const blocked = new Map();
+        current().group.updateWorldMatrix(true, true);
+        for (let i = 0; i < 27; i++) {
+            const point = new THREE.Vector3((i % 3) - 1, (Math.floor(i / 3) % 3) - 1, Math.floor(i / 9) - 1).multiply(half).add(center);
+            const direction = point.clone().sub(eye);
+            occlusionRay.far = direction.length();
+            occlusionRay.set(eye, direction.normalize());
+            const seen = new Set();
+            for (const hit of occlusionRay.intersectObject(current().group, true)) {
+                if (hit.object.userData.noPick) continue;
+                const id = partOf(hit.object);
+                if (id === part.id) break;
+                if (id) seen.add(id);
+            }
+            seen.forEach((id) => blocked.set(id, (blocked.get(id) ?? 0) + 1));
+        }
+        blocked.forEach((count, id) => { if (count >= 2) state.occluders.add(id); });
+    }
+
+    const isDimmed = (part) => Boolean(state.selected) && part.id !== state.selected && (state.focus || state.occluders.has(part.id));
 
     function setHighlight(object, on) {
         forEachMaterial(object, (m) => {
@@ -797,13 +928,13 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
     function updateLabels() {
         Object.entries(scenes).forEach(([mode, s]) => s.parts.forEach((part) => {
             if (!part.labelObject) return;
-            const focusHides = state.focus && state.selected && part.id !== state.selected;
-            part.labelObject.visible = state.labels && mode === state.mode && part.object.visible && !focusHides;
+            part.labelObject.visible = state.labels && mode === state.mode && part.object.visible && !isDimmed(part);
         }));
     }
 
     /* ---------- Aislar: atenúa todo menos la pieza seleccionada ---------- */
     function applyFade(part) {
+        part.object.visible = part.fade > 0;
         forEachMaterial(part.object, (m) => {
             const base = (m.userData.fadeBase ??= { opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite });
             const faded = part.fade < 0.999;
@@ -821,7 +952,8 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
 
     function updateFade(dt) {
         current().parts.forEach((part) => {
-            const goal = state.focus && state.selected && part.id !== state.selected ? 0.08 : 1;
+            // Lo que tapa a la pieza se oculta del todo; "Aislar" deja el resto como silueta.
+            const goal = !isDimmed(part) ? 1 : state.occluders.has(part.id) ? 0 : 0.06;
             part.fade ??= 1;
             if (part.fade === goal) return;
             part.fade = Math.abs(goal - part.fade) < 0.01 || reduceMotion ? goal : part.fade + (goal - part.fade) * Math.min(dt * 8, 1);
@@ -839,17 +971,11 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         outline.visible = Boolean(part);
         part?.labelObject?.element.classList.add("is-active");
 
+        state.occluders.clear();
         if (part) {
+            state.selectedAt = performance.now();
             setHighlight(part.object, true);
-            if (animate) {
-                const bounds = new THREE.Box3().setFromObject(part.object);
-                const center = bounds.getCenter(new THREE.Vector3());
-                const size = bounds.getSize(new THREE.Vector3()).length();
-                const direction = camera.position.clone().sub(controls.target).normalize();
-                const limits = current().limits;
-                const distance = THREE.MathUtils.clamp(size * 2.4, limits.min * 1.2, limits.max * 0.6);
-                tweenCamera(center.clone().add(direction.multiplyScalar(distance)), center);
-            }
+            if (animate) applyFrame(() => framePart(part));
         }
         onSelect?.(state.selected, part?.label ?? null);
     }
@@ -874,12 +1000,12 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         if (isNew) buildLabels(s, mode);
         s.group.visible = true;
         state.mode = mode;
+        resize();
 
         controls.minDistance = s.limits.min;
         controls.maxDistance = s.limits.max;
         controls.maxPolarAngle = s.limits.maxPolar ?? Math.PI * 0.49;
-        camera.position.copy(s.camera.position);
-        controls.target.copy(s.camera.target);
+        applyFrame(frameHome, false);
         camera.near = mode === "room" ? 0.02 : 0.1;
         camera.updateProjectionMatrix();
         scene.fog = mode === "room" ? null : new THREE.Fog(0x0b0b0e, 16, 34);
@@ -910,13 +1036,10 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         const hits = raycaster.intersectObject(current().group, true);
         for (const hit of hits) {
             if (hit.object.userData.noPick || !hit.object.visible) continue;
-            let node = hit.object;
-            while (node && !node.userData.partId && node !== current().group) node = node.parent;
-            if (node?.userData.partId) {
-                const part = findPart(node.userData.partId);
-                return part ? { ...part, x: clientX - rect.left, y: clientY - rect.top } : null;
-            }
-            return null;
+            const part = findPart(partOf(hit.object));
+            if (!part) return null;
+            if (isDimmed(part)) continue; // lo atenuado no bloquea los clics
+            return { ...part, x: clientX - rect.left, y: clientY - rect.top };
         }
         return null;
     }
@@ -936,7 +1059,7 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         renderer.domElement.style.cursor = "";
         onHover?.(null);
     });
-    controls.addEventListener("start", () => { state.tween = null; });
+    controls.addEventListener("start", () => { state.tween = null; state.refit = null; });
 
     /* ---------- Tamaño ---------- */
     function resize() {
@@ -947,17 +1070,20 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         labelRenderer.setSize(w, h);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
+        if (state.mode && state.refit) applyFrame(state.refit, false);
     }
     new ResizeObserver(resize).observe(container);
 
     /* ---------- Bucle ---------- */
     const clock = new THREE.Clock();
+    const checkedFrom = new THREE.Vector3();
+    let checkedAt = 0;
     const ease = (t) => 1 - Math.pow(1 - t, 3);
 
     function tick() {
         if (!state.running) return;
         state.frame = requestAnimationFrame(tick);
-        const dt = Math.min(clock.getDelta(), 0.05);
+        const dt = Math.min(clock.getDelta(), 0.2);
         const time = clock.elapsedTime;
         const s = current();
 
@@ -965,11 +1091,13 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         if (state.mode === "tower") {
             const goal = state.exploded ? 1 : 0;
             state.explodeT += (goal - state.explodeT) * Math.min(dt * (reduceMotion ? 60 : 5), 1);
+            if (Math.abs(goal - state.explodeT) < 0.001) state.explodeT = goal;
             const t = ease(state.explodeT);
             s.group.traverse((child) => {
                 const { base, explode } = child.userData;
                 if (base && explode) child.position.copy(base).addScaledVector(explode, t);
-                if (child.userData.isCables) child.visible = state.explodeT < 0.05;
+                if (child.userData.isCables) child.visible = state.explodeT < 0.05 && (!state.selected || state.selected === "case");
+                if (child.userData.isGlass) child.visible = !state.occluders.has("case");
                 if (child.userData.isGlass) child.children[0].material.opacity = 0.1 * (1 - t * 0.7);
             });
         }
@@ -979,8 +1107,11 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         // Resaltado de la pieza seleccionada
         const selected = state.selected && findPart(state.selected);
         if (selected) {
-            outline.box.setFromObject(selected.object);
-            const pulse = 0.18 + Math.sin(time * 4) * 0.1;
+            outline.box.copy(partBounds(selected, 0));
+            const { base } = selected.object.userData;
+            if (base) outline.box.translate(selected.object.position.clone().sub(base));
+            // Destello al seleccionar que se apaga, para que la pieza se vea con sus colores reales.
+            const pulse = 0.02 + 0.28 * Math.max(0, 1 - (performance.now() - state.selectedAt) / 900);
             forEachMaterial(selected.object, (m) => {
                 if (m.userData.hlEmissive === undefined) return;
                 if (m.userData.hlEmissive === 0x000000) { m.emissive.setHex(AMBER); m.emissiveIntensity = pulse; }
@@ -996,6 +1127,13 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
             if (k === 1) state.tween = null;
         }
 
+        // Al girar la cámara cambian las piezas que estorban
+        if (selected && !state.tween && performance.now() - checkedAt > 250 && (state.mode === "tower" && state.explodeT % 1 !== 0 || !checkedFrom.equals(camera.position))) {
+            checkedAt = performance.now();
+            checkedFrom.copy(camera.position);
+            updateOccluders(camera.position);
+        }
+
         // Hover
         if (hoverEvent) {
             const hit = pick(hoverEvent.clientX, hoverEvent.clientY);
@@ -1007,6 +1145,9 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         updateFade(dt);
         updateLabels();
         controls.update();
+        inspectLight.intensity += ((selected ? 1.4 : 0) - inspectLight.intensity) * Math.min(dt * 6, 1);
+        inspectLight.position.copy(camera.position);
+        inspectLight.target.position.copy(controls.target);
         composer.render();
         labelRenderer.render(scene, camera);
     }
@@ -1014,8 +1155,12 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
     return {
         setMode,
         select: (id) => select(id),
-        setExploded(on) { state.exploded = on; },
-        setAutoRotate(on) { controls.autoRotate = on && !reduceMotion; },
+        setExploded(on) {
+            state.exploded = on;
+            const part = state.selected && findPart(state.selected);
+            applyFrame(part ? () => framePart(part) : frameHome);
+        },
+        setAutoRotate(on) { controls.autoRotate = on; },
         setLights,
         setFocus(on) { state.focus = on; },
         setLabels(on) { state.labels = on; },
@@ -1027,8 +1172,7 @@ export function createSetupViewer(container, { onSelect, onPartsChange, onHover,
         },
         reset() {
             select(null, { animate: false });
-            const s = current();
-            tweenCamera(s.camera.position.clone(), s.camera.target.clone());
+            applyFrame(frameHome);
         },
         resume() {
             if (state.running) return;

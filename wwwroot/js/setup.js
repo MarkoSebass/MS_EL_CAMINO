@@ -10,7 +10,7 @@ const SETUP_DATA = JSON.parse(document.getElementById("setup-data").textContent)
 /* ---------- Utilidades ---------- */
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const allParts = () => [...SETUP_DATA.torre, ...SETUP_DATA.perifericos];
-const findPart = (id) => allParts().find((p) => p.id === id || p.part3d === id) ?? null;
+const findPart = (id) => allParts().find((p) => p.id === id) ?? allParts().find((p) => p.part3d === id) ?? null;
 const findZone = (id) => SETUP_DATA.zonas.find((z) => z.id === id || z.part3d === id) ?? null;
 const sceneFor = (part) => (part?.area === "TORRE" ? "tower" : "room");
 
@@ -42,9 +42,14 @@ function openPart(id) {
     document.getElementById("setup-part-location").textContent = part.ubicacion;
     document.getElementById("setup-part-caption").textContent = part.precioTexto;
 
-    document.getElementById("setup-part-brand").innerHTML = part.logoUrl
-        ? `<img src="${escapeHtml(part.logoUrl)}" alt="" />`
-        : `<i class="bi ${escapeHtml(part.icono)}"></i>`;
+    const brand = document.getElementById("setup-part-brand");
+    brand.classList.toggle("setup-part__brand--photo", Boolean(part.imagenUrl));
+    brand.classList.toggle("setup-part__brand--logo", !part.imagenUrl && Boolean(part.logoUrl));
+    brand.innerHTML = part.imagenUrl
+        ? `<img src="${escapeHtml(part.imagenUrl)}" alt="${escapeHtml(part.modelo)}" />`
+        : part.logoUrl
+            ? `<img src="${escapeHtml(part.logoUrl)}" alt="" />`
+            : `<i class="bi ${escapeHtml(part.icono)}"></i>`;
 
     const status = document.getElementById("setup-part-status");
     status.className = `gaming-status-badge gaming-status-badge--${part.estadoClase}`;
@@ -69,6 +74,8 @@ const viewerModal = bootstrap.Modal.getOrCreateInstance(viewerModalEl);
 let viewer = null;
 let viewerLoading = null;
 let pendingViewer = { mode: "tower", focus: null };
+// Si dos piezas comparten modelo 3D (por ejemplo, dos SSD), manda la que se abrió.
+const openedParts = new Map();
 
 const VIEWER_COPY = {
     tower: { title: "Mi torre en 3D", subtitle: "Arrastra para girar, rueda para acercar, clic en una pieza para inspeccionarla." },
@@ -118,6 +125,7 @@ async function applyViewerState() {
         instance.setMode(mode);
         instance.resume();
         if (focus) instance.select(focus);
+        else instance.reset();
         document.getElementById("setup-viewer-loading").hidden = true;
     } catch (error) {
         console.error(error);
@@ -129,7 +137,7 @@ async function applyViewerState() {
 }
 
 function describe3dItem(id) {
-    const part = findPart(id);
+    const part = findPart(openedParts.get(id) ?? id);
     if (part) return { title: part.modelo, kicker: part.slot, icon: part.icono, part, specs: part.specs };
     const zone = findZone(id);
     if (zone) return { title: zone.nombre, kicker: "Zona del cuarto", icon: zone.icono, zone };
@@ -196,13 +204,15 @@ document.addEventListener("click", (event) => {
     const part3d = event.target.closest("[data-part-3d]");
     if (part3d) {
         event.stopPropagation();
-        const part = findPart(part3d.dataset.part3d);
+        const part = findPart(part3d.getAttribute("data-part-3d"));
+        if (!part) return;
+        openedParts.set(part.part3d, part.id);
         openViewer(sceneFor(part), part.part3d);
         return;
     }
 
     const zone3d = event.target.closest("[data-zone-3d]");
-    if (zone3d) { openViewer("room", findZone(zone3d.dataset.zone3d)?.part3d); return; }
+    if (zone3d) { openViewer("room", findZone(zone3d.getAttribute("data-zone-3d"))?.part3d); return; }
 
     const card = event.target.closest("[data-part-id]");
     if (card) { openPart(card.dataset.partId); return; }
@@ -261,6 +271,7 @@ document.getElementById("setup-part-3d").addEventListener("click", () => {
     if (!currentPart) return;
     const mode = sceneFor(currentPart);
     const focus = currentPart.part3d;
+    openedParts.set(focus, currentPart.id);
     partModal.hide();
     partModalEl.addEventListener("hidden.bs.modal", () => openViewer(mode, focus), { once: true });
 });

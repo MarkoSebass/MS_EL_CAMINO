@@ -71,6 +71,9 @@ public class SetupPiezaViewModel
     public string Marca { get; init; } = string.Empty;
     public string Modelo { get; init; } = string.Empty;
     public string? LogoUrl { get; init; }
+
+    /// <summary>Foto real del producto; si no hay, se muestra el logo de la marca.</summary>
+    public string? ImagenUrl { get; init; }
     public string Estado { get; init; } = SetupEstados.Instalado;
     public decimal? Precio { get; init; }
     public int ConsumoW { get; init; }

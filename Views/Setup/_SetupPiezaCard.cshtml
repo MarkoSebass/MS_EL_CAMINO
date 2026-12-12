@@ -1,8 +1,12 @@
 @model SetupPiezaViewModel
 
 <article class="setup-part card" tabindex="0" role="button" data-part-id="@Model.Id" aria-label="Ver ficha de @Model.Modelo">
-    <span class="setup-brand">
-        @if (Model.LogoUrl is not null)
+    <span class="setup-brand@(Model.ImagenUrl is not null ? " setup-brand--photo" : Model.LogoUrl is not null ? " setup-brand--logo" : "")">
+        @if (Model.ImagenUrl is not null)
+        {
+            <img src="@Model.ImagenUrl" alt="@Model.Modelo" loading="lazy" />
+        }
+        else if (Model.LogoUrl is not null)
         {
             <img src="@Model.LogoUrl" alt="" loading="lazy" />
         }

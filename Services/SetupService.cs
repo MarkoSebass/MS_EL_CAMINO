@@ -33,8 +33,8 @@ public sealed class SetupService : ISetupService
 
         var torreDeEjemplo = torre.Count == 0;
         var perifericosDeEjemplo = perifericos.Count == 0;
-        if (torreDeEjemplo) torre = SetupDatosEjemplo.Torre(ResolverLogo);
-        if (perifericosDeEjemplo) perifericos = SetupDatosEjemplo.Perifericos(ResolverLogo);
+        if (torreDeEjemplo) torre = SetupDatosEjemplo.Torre(Recursos);
+        if (perifericosDeEjemplo) perifericos = SetupDatosEjemplo.Perifericos(Recursos);
 
         return new SetupPageViewModel
         {
@@ -101,9 +101,17 @@ public sealed class SetupService : ISetupService
             .Select(dispositivo => (dispositivo, tipo: SetupCatalogo.Clasificar($"{dispositivo.Categoria.Nombre} {dispositivo.Modelo}", SetupCatalogo.TiposPerifericos)))
             .Where(item => item.tipo is not null)
             .OrderBy(item => item.tipo!.Orden)
-            .Select(item => MapDispositivo(item.dispositivo, item.tipo!))
+            .ThenBy(item => item.dispositivo.IdDispositivo)
+            .GroupBy(item => item.tipo!.Part3d)
+            .SelectMany(grupo => grupo.Select((item, indice) => MapDispositivo(item.dispositivo, TipoEnEscena(item.tipo!, indice))))
             .ToList();
     }
+
+    /// <summary>La escena 3D tiene dos monitores: el primero registrado es el principal y los demás, el secundario.</summary>
+    private static SetupTipo TipoEnEscena(SetupTipo tipo, int indice) =>
+        tipo.Part3d == "monitor-main" && indice > 0
+            ? tipo with { Slot = "Monitor secundario", Part3d = "monitor-side" }
+            : tipo;
 
     // ------------------------------------------------------------------
     // Mapeo
@@ -118,6 +126,7 @@ public sealed class SetupService : ISetupService
         Marca = componente.Marca ?? string.Empty,
         Modelo = Titular(componente.Modelo) is { Length: > 0 } modelo ? modelo : Titular(componente.TipoComponente),
         LogoUrl = ResolverLogo(componente.Marca),
+        ImagenUrl = componente.ImagenUrl,
         Estado = EstadoSetup(componente.Estado),
         Precio = componente.Precio,
         ConsumoW = tipo?.ConsumoW ?? 0,
@@ -135,6 +144,7 @@ public sealed class SetupService : ISetupService
         Marca = dispositivo.Marca ?? string.Empty,
         Modelo = Titular(dispositivo.Modelo) is { Length: > 0 } modelo ? modelo : tipo.Slot,
         LogoUrl = ResolverLogo(dispositivo.Marca),
+        ImagenUrl = dispositivo.ImagenUrl,
         Estado = EstadoSetup(dispositivo.Estado),
         Precio = dispositivo.Precio,
         FechaCompra = dispositivo.FechaCompra,
@@ -159,6 +169,25 @@ public sealed class SetupService : ISetupService
 
     private static string Titular(string? texto) =>
         string.IsNullOrWhiteSpace(texto) ? string.Empty : SetupFormato.Cultura.TextInfo.ToTitleCase(texto.Trim().ToLower(SetupFormato.Cultura));
+
+    private SetupRecursos Recursos => new(ResolverLogo, ResolverImagenEjemplo);
+
+    private static readonly string[] ExtensionesImagen = ["webp", "png", "jpg", "jpeg"];
+
+    /// <summary>Busca la foto de una pieza de ejemplo en wwwroot/images/setup (por ejemplo gpu.webp o monitor-main.jpg).</summary>
+    private string? ResolverImagenEjemplo(string id)
+    {
+        foreach (var extension in ExtensionesImagen)
+        {
+            var ruta = $"images/setup/{id}.{extension}";
+            if (_environment.WebRootFileProvider.GetFileInfo(ruta).Exists)
+            {
+                return $"/{ruta}";
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>Busca el logo de la marca en wwwroot/images/logos (por ejemplo "Cooler Master" → coolermaster.svg).</summary>
     private string? ResolverLogo(string? marca)
