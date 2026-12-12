@@ -15,6 +15,9 @@ public static class SetupFormato
 
     public static string Fecha(DateOnly? fecha) =>
         fecha.HasValue ? fecha.Value.ToString("dd MMM yyyy", Cultura) : "Sin fecha";
+
+    public static int Porcentaje(int parte, int total) =>
+        total == 0 ? 0 : (int)Math.Round(parte * 100d / total);
 }
 
 public static class SetupAreas
@@ -45,9 +48,15 @@ public class SetupPageViewModel
     /// <summary>True cuando los periféricos se muestran con datos de ejemplo porque no hay dispositivos que encajen.</summary>
     public bool PerifericosDeEjemplo { get; init; }
 
-    public SetupBiSlotViewModel BiTorre { get; init; } = new();
-    public SetupBiSlotViewModel BiPerifericos { get; init; } = new();
-    public SetupBiSlotViewModel BiCuarto { get; init; } = new();
+    /// <summary>Reportes BI en el orden en que se recorren. Agregar uno aquí le crea su propia página.</summary>
+    public IReadOnlyList<SetupBiSlotViewModel> Reportes { get; init; } = [];
+
+    public IReadOnlyList<SetupBiPaginaViewModel> PaginasBi =>
+        Reportes.Select((_, indice) => new SetupBiPaginaViewModel(Reportes, indice)).ToList();
+
+    public int CuartoListos => Zonas.Sum(zona => zona.Listos);
+    public int CuartoTotal => Zonas.Sum(zona => zona.Items.Count);
+    public int CuartoPorcentaje => SetupFormato.Porcentaje(CuartoListos, CuartoTotal);
 }
 
 public class SetupResumenViewModel
@@ -123,6 +132,10 @@ public class SetupZonaViewModel
     public IReadOnlyList<SetupZonaItemViewModel> Items { get; init; } = [];
 
     public int Listos => Items.Count(item => item.Listo);
+    public int Pendientes => Items.Count - Listos;
+    public int Porcentaje => SetupFormato.Porcentaje(Listos, Items.Count);
+    public bool Completa => Pendientes == 0;
+    public string EstadoTexto => Completa ? "Completo" : Pendientes == 1 ? "Falta 1" : $"Faltan {Pendientes}";
 }
 
 public sealed record SetupZonaItemViewModel(string Nombre, string Detalle, bool Listo);
@@ -134,9 +147,31 @@ public class SetupBiSlotViewModel
 {
     public string Id { get; init; } = string.Empty;
     public string Titulo { get; init; } = string.Empty;
+    public string Icono { get; init; } = "bi-bar-chart-line";
     public IReadOnlyList<string> Indicadores { get; init; } = [];
     public string? Url { get; init; }
 
     [JsonIgnore]
     public bool Conectado => !string.IsNullOrWhiteSpace(Url);
+}
+
+/// <summary>
+/// Una página del paginador BI: muestra un reporte en grande y sabe cuál sigue y cuál va antes.
+/// </summary>
+public sealed class SetupBiPaginaViewModel(IReadOnlyList<SetupBiSlotViewModel> reportes, int indice)
+{
+    public IReadOnlyList<SetupBiSlotViewModel> Reportes { get; } = reportes;
+    public int Indice { get; } = indice;
+
+    public SetupBiSlotViewModel Reporte => Reportes[Indice];
+    public int Numero => Indice + 1;
+    public int Total => Reportes.Count;
+    public bool EsPrimera => Indice == 0;
+
+    // Al llegar al final se vuelve al primero, y al revés.
+    public SetupBiSlotViewModel Siguiente => Reportes[(Indice + 1) % Total];
+    public SetupBiSlotViewModel Anterior => Reportes[(Indice + Total - 1) % Total];
+
+    /// <summary>Id del control que activa la página de un reporte.</summary>
+    public static string ControlId(SetupBiSlotViewModel reporte) => $"bi-pagina-{reporte.Id}";
 }

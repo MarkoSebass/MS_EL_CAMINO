@@ -1,28 +1,63 @@
-@model SetupBiSlotViewModel
+@model SetupBiPaginaViewModel
+@{
+    var reporte = Model.Reporte;
+}
 
-@* Espacio del reporte BI de un apartado. La URL se configura en appsettings (sección "SetupBi"). *@
-<article class="setup-bi @(Model.Conectado ? "is-connected" : "")" aria-labelledby="bi-title-@Model.Id">
+@* Página del paginador BI. La URL de cada reporte se configura en appsettings (sección "SetupBi"). *@
+<input type="radio" name="bi-pagina" class="setup-bi-pager__radio" id="@SetupBiPaginaViewModel.ControlId(reporte)" aria-label="@reporte.Titulo" checked="@Model.EsPrimera" autocomplete="off" />
+<article class="setup-bi @(reporte.Conectado ? "is-connected" : "")" aria-labelledby="bi-title-@reporte.Id">
     <header class="setup-bi__header">
-        <span class="gaming-eyebrow"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> ESPACIO BI</span>
-        <h3 id="bi-title-@Model.Id">@Model.Titulo</h3>
-        <span class="setup-bi__status"><i aria-hidden="true"></i> @(Model.Conectado ? "EN VIVO" : "PENDIENTE")</span>
-    </header>
-    <div class="setup-bi__frame">
-        @if (Model.Conectado)
+        <span class="setup-bi__icon"><i class="bi @reporte.Icono" aria-hidden="true"></i></span>
+        <div>
+            <small>REPORTE @Model.Numero DE @Model.Total</small>
+            <h3 id="bi-title-@reporte.Id">@reporte.Titulo</h3>
+        </div>
+        <span class="setup-bi__status"><i aria-hidden="true"></i> @(reporte.Conectado ? "EN VIVO" : "PENDIENTE")</span>
+        @if (reporte.Conectado)
         {
-            <iframe src="@Model.Url" title="@Model.Titulo" loading="lazy" allowfullscreen></iframe>
+            <a class="setup-bi__open" href="@reporte.Url" target="_blank" rel="noopener"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> Pantalla completa</a>
+        }
+    </header>
+
+    <div class="setup-bi__frame">
+        @if (reporte.Conectado)
+        {
+            <iframe src="@reporte.Url" title="@reporte.Titulo" loading="lazy" allowfullscreen></iframe>
         }
         else
         {
             <div class="setup-bi__placeholder" aria-hidden="true">
                 <span class="setup-bi__bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
             </div>
-            <ul class="setup-bi__kpis" aria-label="Indicadores sugeridos">
-                @foreach (var indicador in Model.Indicadores)
-                {
-                    <li>@indicador</li>
-                }
-            </ul>
+            <div class="setup-bi__empty">
+                <strong>Aquí irá tu dashboard</strong>
+                <ul class="setup-bi__kpis" aria-label="Indicadores sugeridos">
+                    @foreach (var indicador in reporte.Indicadores)
+                    {
+                        <li>@indicador</li>
+                    }
+                </ul>
+            </div>
         }
     </div>
+
+    @if (Model.Total > 1)
+    {
+        <footer class="setup-bi-pager__nav">
+            <label class="setup-bi-pager__step" for="@SetupBiPaginaViewModel.ControlId(Model.Anterior)">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                <span><small>ANTERIOR</small>@Model.Anterior.Titulo</span>
+            </label>
+            <div class="setup-bi-pager__pages">
+                @for (var i = 0; i < Model.Total; i++)
+                {
+                    <label class="setup-bi-pager__page @(i == Model.Indice ? "is-active" : "")" for="@SetupBiPaginaViewModel.ControlId(Model.Reportes[i])" title="@Model.Reportes[i].Titulo">@(i + 1)</label>
+                }
+            </div>
+            <label class="setup-bi-pager__step setup-bi-pager__step--next" for="@SetupBiPaginaViewModel.ControlId(Model.Siguiente)">
+                <span><small>SIGUIENTE</small>@Model.Siguiente.Titulo</span>
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </label>
+        </footer>
+    }
 </article>

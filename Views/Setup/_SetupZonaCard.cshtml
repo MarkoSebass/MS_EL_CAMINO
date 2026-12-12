@@ -1,26 +1,38 @@
 @model SetupZonaViewModel
 
-<article class="setup-zone card">
+<article class="setup-zone card @(Model.Completa ? "is-complete" : "")">
     <header class="setup-zone__header">
         <span class="setup-zone__icon"><i class="bi @Model.Icono" aria-hidden="true"></i></span>
-        <div>
-            <h3>@Model.Nombre</h3>
-            <small>@Model.Listos de @Model.Items.Count listos</small>
-        </div>
-        @if (Model.Part3d is not null)
-        {
-            <button type="button" class="setup-part__3d" data-zone-3d="@Model.Id" aria-label="Ver @Model.Nombre en el cuarto 3D">
-                <i class="bi bi-badge-3d" aria-hidden="true"></i>
-            </button>
-        }
+        <h3>@Model.Nombre</h3>
+        <span class="setup-zone__status">@Model.EstadoTexto</span>
     </header>
+
+    <div class="setup-zone__progress">
+        <progress value="@Model.Listos" max="@Model.Items.Count" aria-label="Avance de @Model.Nombre"></progress>
+        <small>@Model.Porcentaje%</small>
+    </div>
+
     <ul class="setup-zone__items">
         @foreach (var item in Model.Items)
         {
-            <li class="@(item.Listo ? "is-ready" : "is-planned")" title="@item.Detalle">
-                <i class="bi @(item.Listo ? "bi-check2" : "bi-hourglass-split")" aria-hidden="true"></i>
-                <span>@item.Nombre</span>
+            <li class="@(item.Listo ? "is-ready" : "is-planned")">
+                <i class="bi @(item.Listo ? "bi-check-lg" : "bi-clock")" aria-hidden="true"></i>
+                <span>
+                    <strong>@item.Nombre</strong>
+                    <small>@item.Detalle</small>
+                </span>
+                @if (!item.Listo)
+                {
+                    <em>Por conseguir</em>
+                }
             </li>
         }
     </ul>
+
+    @if (Model.Part3d is not null)
+    {
+        <button type="button" class="setup-zone__3d" data-zone-3d="@Model.Id" aria-label="Ver @Model.Nombre en el cuarto 3D">
+            <i class="bi bi-badge-3d" aria-hidden="true"></i> Ver en mi cuarto
+        </button>
+    }
 </article>

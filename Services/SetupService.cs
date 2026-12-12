@@ -44,27 +44,33 @@ public sealed class SetupService : ISetupService
             TorreDeEjemplo = torreDeEjemplo,
             PerifericosDeEjemplo = perifericosDeEjemplo,
             Resumen = CalcularResumen(torre, perifericos, zonas),
-            BiTorre = new SetupBiSlotViewModel
-            {
-                Id = "torre",
-                Titulo = "Rendimiento de mi PC",
-                Indicadores = ["FPS por juego", "Temperaturas CPU / GPU", "Uso de CPU / GPU", "Costo por rendimiento"],
-                Url = _bi.Torre
-            },
-            BiPerifericos = new SetupBiSlotViewModel
-            {
-                Id = "perifericos",
-                Titulo = "Uso de periféricos",
-                Indicadores = ["Horas de uso", "Vida útil restante", "Inversión por tipo", "Depreciación"],
-                Url = _bi.Perifericos
-            },
-            BiCuarto = new SetupBiSlotViewModel
-            {
-                Id = "cuarto",
-                Titulo = "Energía y ambiente",
-                Indicadores = ["Consumo kWh / mes", "Costo eléctrico", "Horas de uso por día", "Estabilidad de la red"],
-                Url = _bi.Cuarto
-            }
+            Reportes =
+            [
+                new()
+                {
+                    Id = "torre",
+                    Titulo = "Rendimiento de mi PC",
+                    Icono = "bi-speedometer2",
+                    Indicadores = ["FPS por juego", "Temperaturas CPU / GPU", "Uso de CPU / GPU", "Costo por rendimiento"],
+                    Url = _bi.Torre
+                },
+                new()
+                {
+                    Id = "perifericos",
+                    Titulo = "Uso de periféricos",
+                    Icono = "bi-keyboard",
+                    Indicadores = ["Horas de uso", "Vida útil restante", "Inversión por tipo", "Depreciación"],
+                    Url = _bi.Perifericos
+                },
+                new()
+                {
+                    Id = "cuarto",
+                    Titulo = "Energía y ambiente",
+                    Icono = "bi-lightning-charge",
+                    Indicadores = ["Consumo kWh / mes", "Costo eléctrico", "Horas de uso por día", "Estabilidad de la red"],
+                    Url = _bi.Cuarto
+                }
+            ]
         };
     }
 

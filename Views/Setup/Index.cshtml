@@ -114,6 +114,14 @@
             </div>
         </div>
         <partial name="_SetupVisor" model="@("room")" />
+        <div class="setup-room__progress">
+            <div>
+                <strong>Así va mi cuarto</strong>
+                <span>@Model.CuartoListos de @Model.CuartoTotal cosas listas</span>
+            </div>
+            <progress value="@Model.CuartoListos" max="@Model.CuartoTotal" aria-label="Avance del cuarto"></progress>
+            <b>@Model.CuartoPorcentaje%</b>
+        </div>
         <div class="setup-zones">
             @foreach (var zona in Model.Zonas)
             {
@@ -133,10 +141,12 @@
                 <p>Rendimiento, uso de los periféricos y energía del cuarto.</p>
             </div>
         </div>
-        <div class="setup-bi-grid">
-            <partial name="_SetupBiSlot" model="Model.BiTorre" />
-            <partial name="_SetupBiSlot" model="Model.BiPerifericos" />
-            <partial name="_SetupBiSlot" model="Model.BiCuarto" />
+        @* Un reporte por página. El cambio de página lo hacen los radios con CSS: no usa JavaScript. *@
+        <div class="setup-bi-pager" role="radiogroup" aria-label="Páginas de reportes">
+            @foreach (var pagina in Model.PaginasBi)
+            {
+                <partial name="_SetupBiSlot" model="pagina" />
+            }
         </div>
     </section>
 </div>
